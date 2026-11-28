@@ -3,6 +3,7 @@ import { db, exportBackup, importBackup, hashPin, type Profile } from '../lib/db
 import { useLive, useSession } from '../App';
 import { today } from '../lib/util';
 import { AthleteCard } from './Athlete';
+import { driveBackup, driveRestore, getToken, googleReady, lastGoogleBackup, linkProfile, maskEmail, signOutGoogle } from '../lib/google';
 
 export const BACKUP_KEY = 'zone5-last-backup';
 export function lastBackup(): number { try { return Number(localStorage.getItem(BACKUP_KEY)) || 0; } catch { return 0; } }
@@ -53,6 +54,19 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
     try { const r = await importBackup(await f.text()); toast(`기록 ${r.workouts}개를 불러왔어요`); setTimeout(() => location.reload(), 800); }
     catch (e) { toast((e as Error).message); }
   };
+  const [gBusy, setGBusy] = useState(false);
+  const gRun = async (fn: () => Promise<void>) => { setGBusy(true); try { await fn(); } catch (e) { toast((e as Error).message); } finally { setGBusy(false); force((x) => x + 1); } };
+  const gLink = () => gRun(async () => { const t = await getToken(undefined, true); const email = await linkProfile(profile.id!, t); await driveBackup(t); toast(`${email} 연결 완료, 백업했어요`); });
+  const gBackup = () => gRun(async () => { const t = await getToken(profile.googleEmail); await driveBackup(t); toast('구글 드라이브에 백업했어요'); });
+  const gRestore = () => gRun(async () => {
+    if (!confirm('구글 드라이브 백업으로 바꾸면 지금 폰에 있는 기록이 그 백업으로 바뀌어요. 계속할까요?')) return;
+    const t = await getToken(profile.googleEmail); const r = await driveRestore(t);
+    if (!r) { toast('구글 드라이브에 백업이 없어요'); return; }
+    toast(`기록 ${r.workouts}개를 불러왔어요`); setTimeout(() => location.reload(), 800);
+  });
+  const gUnlink = async () => { if (!confirm('구글 연결을 끊으면 PIN을 잊었을 때 찾을 수 없어요. 끊을까요?')) return; await db.profiles.update(profile.id!, { googleSub: undefined, googleEmail: undefined }); signOutGoogle(); toast('연결을 끊었어요'); };
+  const glb = lastGoogleBackup();
+
   const deleteProfile = async () => {
     if (!confirm(`${profile.name} 프로필과 기록 ${count}개를 모두 지울까요? 되돌릴 수 없어요.`)) return;
     await db.transaction('rw', db.profiles, db.workouts, async () => {
@@ -91,8 +105,32 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
 
       <AthleteCard />
 
+      {googleReady() && (
+        <section className="col" style={{ gap: 8 }}>
+          <h2 className="h2">구글 계정</h2>
+          {profile.googleSub ? (
+            <>
+              <div className="card col" style={{ gap: 4 }}>
+                <span style={{ fontWeight: 700 }}>{profile.googleEmail} 연결됨</span>
+                <span className="small muted">마지막 구글 백업: {glb ? new Date(glb).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '아직 안 함'} · 기록을 저장하면 자동으로 백업돼요</span>
+              </div>
+              <div className="grid2">
+                <button type="button" className="btn btn-primary" disabled={gBusy} onClick={gBackup}>지금 백업</button>
+                <button type="button" className="btn" disabled={gBusy} onClick={gRestore}>구글에서 불러오기</button>
+              </div>
+              <button type="button" className="btn btn-ghost" onClick={gUnlink}>연결 끊기</button>
+            </>
+          ) : (
+            <>
+              <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>구글 계정을 연결하면 기록이 내 구글 드라이브의 숨김 폴더에 자동 백업되고, PIN을 잊어도 구글로 본인 확인해서 다시 정할 수 있어요. 폰을 바꿔도 구글로 불러오면 돼요.</p>
+              <button type="button" className="btn btn-light" disabled={gBusy} onClick={gLink}>{gBusy ? '연결 중…' : '구글 계정 연결'}</button>
+            </>
+          )}
+        </section>
+      )}
+
       <section className="col" style={{ gap: 8 }}>
-        <h2 className="h2">백업</h2>
+        <h2 className="h2">{googleReady() ? '백업 파일' : '백업'}</h2>
         <p className="small muted" style={{ margin: 0 }}>기록은 이 폰에만 있어요. 폰을 바꾸거나 앱을 지우기 전에 백업 파일을 iCloud나 구글 드라이브에 저장해 두세요.</p>
         <div className="card-accent small">마지막 백업: {lb ? new Date(lb).toLocaleDateString('ko-KR') : '아직 안 함'}</div>
         <button type="button" className="btn btn-primary" onClick={backup}>지금 백업하기</button>
