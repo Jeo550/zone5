@@ -29,6 +29,7 @@ export interface Workout {
   format: string;
   name: string;
   result: string;
+  sets?: number; // 크로스핏 세트(라운드) 수
   durationMin?: number;
   rx: boolean;
   moves: Move[];

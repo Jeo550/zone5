@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
-import { displayResult, labelDate, moveText, parseYmd, today, ymd } from '../lib/util';
+import { setsLabel, displayResult, labelDate, moveText, parseYmd, today, ymd } from '../lib/util';
 
 export function History({ initial }: { initial?: string }) {
   const { profile, toast } = useSession();
@@ -53,7 +53,7 @@ export function History({ initial }: { initial?: string }) {
             <button type="button" onClick={() => setOpen(open === w.id ? null : w.id!)} style={{ background: 'transparent', border: 'none', padding: 0, textAlign: 'left' }} aria-expanded={open === w.id}>
               <div className="between">
                 <span className="col" style={{ gap: 2 }}>
-                  <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{w.rx ? ' · RX' : ''}{w.durationMin ? ` · ${w.durationMin}분` : ''}</span>
+                  <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · RX' : ''}{w.durationMin ? ` · ${w.durationMin}분` : ''}</span>
                   <span style={{ fontWeight: 900, fontSize: 18 }}>{w.name}</span>
                 </span>
                 <span className="row">{w.pr && <span className="pr">PR</span>}<span className="num" style={{ fontSize: 22 }}>{displayResult(w.format, w.result) || '-'}</span></span>

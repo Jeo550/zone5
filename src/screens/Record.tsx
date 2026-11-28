@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { db, type Move, type Sport, type Workout } from '../lib/db';
 import { KIND, searchMoves, type MoveDef } from '../lib/movements';
 import { useLive, useSession, go } from '../App';
-import { displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today } from '../lib/util';
+import { displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel } from '../lib/util';
 
 const FORMATS = ['For Time', 'AMRAP', 'EMOM', '근력'];
 const TAGS = ['컨디션 좋음', '컨디션 별로', '페이스 조절 성공', '초반 오버페이스', '그립 털림', '호흡 힘듦', '스케일함', '무릎·허리 불편'];
@@ -13,6 +13,7 @@ export function Record({ editId, date, sport: sportParam }: { editId?: number; d
   const [loaded, setLoaded] = useState(!editId);
   const [sport, setSport] = useState<Sport>(sportParam === 'hyrox' ? 'hyrox' : 'crossfit');
   const [format, setFormat] = useState('For Time');
+  const [sets, setSets] = useState(1);
   const [name, setName] = useState('');
   const [nameFocus, setNameFocus] = useState(false);
   const [moves, setMoves] = useState<Move[]>([]);
@@ -35,7 +36,7 @@ export function Record({ editId, date, sport: sportParam }: { editId?: number; d
     if (!editId) return;
     db.workouts.get(editId).then((w) => {
       if (!w) { setLoaded(true); return; }
-      setSport(w.sport); setFormat(w.format); setName(w.name); setMoves(w.moves); setResult(w.result);
+      setSport(w.sport); setFormat(w.format); setSets(w.sets || 1); setName(w.name); setMoves(w.moves); setResult(w.result);
       setDuration(w.durationMin ? String(w.durationMin) : ''); setRx(w.rx); setTags(w.tags); setGood(w.good); setBad(w.bad); setNext(w.next); setDay(w.date);
       setLoaded(true);
     });
@@ -44,7 +45,7 @@ export function Record({ editId, date, sport: sportParam }: { editId?: number; d
   useEffect(() => { if (pending) amountRef.current?.focus(); }, [pending]);
 
   const sugg = searchMoves(q);
-  const draft = { format, name } as Workout;
+  const draft = { format, name, sets } as Workout;
   const history = name.trim() ? all.filter((w) => w.id !== editId && sameWod(w, draft)).sort((a, b) => b.date.localeCompare(a.date)) : [];
   const last = history[0];
   const best = history.reduce<Workout | undefined>((b, w) => (!b || isBetter(format, w.result, b.result) ? w : b), undefined);
@@ -54,7 +55,7 @@ export function Record({ editId, date, sport: sportParam }: { editId?: number; d
   const nameSugg = nameFocus && name.trim() ? names.filter((w) => w.name.toLowerCase().includes(name.trim().toLowerCase()) && w.name !== name).slice(0, 4) : [];
 
   const pickWod = (w: Workout) => {
-    setName(w.name); setFormat(w.format); setSport(w.sport); setRx(w.rx);
+    setName(w.name); setFormat(w.format); setSets(w.sets || 1); setSport(w.sport); setRx(w.rx);
     if (!moves.length) setMoves(w.moves.map((m) => ({ ...m })));
     setNameFocus(false);
   };
@@ -74,7 +75,7 @@ export function Record({ editId, date, sport: sportParam }: { editId?: number; d
     const prev = all.filter((w) => w.id !== editId && sameWod(w, draft) && w.date <= day);
     const pr = prev.length > 0 && result.trim() !== '' && prev.every((w) => !w.result || isBetter(format, result, w.result));
     const w: Workout = {
-      profileId: profile.id!, date: day, sport, format, name: name.trim() || format, result: result.trim(),
+      profileId: profile.id!, date: day, sport, format, sets: sport === 'crossfit' ? sets : undefined, name: name.trim() || format, result: result.trim(),
       durationMin: Number(duration) || undefined, rx, moves, tags, good: good.trim(), bad: bad.trim(), next: next.trim(), pr,
       createdAt: Date.now()
     };
@@ -106,11 +107,25 @@ export function Record({ editId, date, sport: sportParam }: { editId?: number; d
         {FORMATS.map((f) => <button key={f} type="button" className="chip" aria-pressed={format === f} onClick={() => setFormat(f)}>{f}</button>)}
       </div>
 
+      {sport === 'crossfit' && (
+        <div className="between card" style={{ padding: '8px 8px 8px 16px' }}>
+          <span className="col" style={{ gap: 0 }}>
+            <span style={{ fontWeight: 700 }}>{format === '근력' ? '세트 수' : '세트 (라운드) 수'}</span>
+            <span className="small muted">{format === 'EMOM' ? '몇 분(라운드) 동안 했는지' : format === 'AMRAP' ? '같은 AMRAP을 몇 번 했는지' : format === '근력' ? '예: 5x5면 5' : '예: 5 Rounds For Time이면 5'}</span>
+          </span>
+          <span className="row" style={{ gap: 4 }}>
+            <button type="button" className="btn" style={{ minHeight: 44, width: 44, padding: 0, fontSize: 20 }} aria-label="세트 줄이기" disabled={sets <= 1} onClick={() => setSets(Math.max(1, sets - 1))}>−</button>
+            <input className="num" inputMode="numeric" aria-label="세트 수" value={sets} onChange={(e) => setSets(Math.max(1, Math.min(99, Number(e.target.value.replace(/\D/g, '')) || 1)))} style={{ width: 56, minHeight: 44, textAlign: 'center', fontSize: 20, padding: 0 }} />
+            <button type="button" className="btn" style={{ minHeight: 44, width: 44, padding: 0, fontSize: 20 }} aria-label="세트 늘리기" onClick={() => setSets(Math.min(99, sets + 1))}>+</button>
+          </span>
+        </div>
+      )}
+
       <div className="col" style={{ gap: 6 }}>
         <label className="label">WOD 이름<input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 700 }} /></label>
         {nameSugg.length > 0 && (
           <div className="suggest">
-            {nameSugg.map((w) => <button key={w.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickWod(w)}><span style={{ fontWeight: 700 }}>{w.name}</span><span className="tag">내 WOD · {w.format}</span></button>)}
+            {nameSugg.map((w) => <button key={w.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickWod(w)}><span style={{ fontWeight: 700 }}>{w.name}</span><span className="tag">내 WOD · {w.format}{setsLabel(w)}</span></button>)}
           </div>
         )}
         {last && (
