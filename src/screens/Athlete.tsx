@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession } from '../App';
 import { analyze, DOMAIN_DESC, type Domain } from '../lib/analysis';
+import { avgDomainScores, bandIdx, beatPct, fmtVal, METRICS, myBests, quantOf, SOURCES, type Metric, type Quant } from '../lib/norms';
 
-function Radar({ data, sel, onSel }: { data: { d: Domain; score: number | null }[]; sel: Domain | null; onSel: (d: Domain) => void }) {
+function Radar({ data, sel, onSel, avg }: { data: { d: Domain; score: number | null }[]; sel: Domain | null; onSel: (d: Domain) => void; avg?: Record<string, number> }) {
   const S = 300, C = S / 2, R = 104, n = data.length;
   const pt = (i: number, r: number) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
   const poly = (r: (i: number) => number) => data.map((_, i) => pt(i, r(i)).join(',')).join(' ');
@@ -11,6 +12,7 @@ function Radar({ data, sel, onSel }: { data: { d: Domain; score: number | null }
     <svg viewBox={`0 0 ${S} ${S}`} width="100%" style={{ maxWidth: 340, alignSelf: 'center' }} role="img" aria-label={'영역별 점수: ' + data.map((x) => `${x.d} ${x.score ?? '없음'}`).join(', ')}>
       {[0.25, 0.5, 0.75, 1].map((k) => <polygon key={k} points={poly(() => R * k)} fill="none" stroke="var(--line2)" />)}
       {data.map((_, i) => { const [x, y] = pt(i, R); return <line key={i} x1={C} y1={C} x2={x} y2={y} stroke="var(--line)" />; })}
+      {avg && <polygon points={poly((i) => (R * (avg[data[i].d] || 0)) / 100)} fill="none" stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="4 4" />}
       <polygon points={poly((i) => (R * (data[i].score ?? 0)) / 100)} fill="rgba(122,31,43,0.45)" stroke="var(--accent-line)" strokeWidth="2" strokeLinejoin="round" />
       {data.map((x, i) => { const [px, py] = pt(i, (R * (x.score ?? 0)) / 100); return <circle key={i} cx={px} cy={py} r={sel === x.d ? 5 : 3} fill={sel === x.d ? 'var(--text)' : 'var(--accent-line)'} />; })}
       {data.map((x, i) => {
@@ -33,6 +35,8 @@ export function AthleteCard() {
   const [sel, setSel] = useState<Domain | null>(null);
   const a = analyze(ws, profile.gender);
   const cur = sel ? a.domains.find((x) => x.d === sel)! : null;
+  const avg = avgDomainScores(profile);
+  const band = bandIdx(profile);
 
   return (
     <section className="col" style={{ gap: 12 }}>
@@ -45,7 +49,8 @@ export function AthleteCard() {
 
       <div className="card col" style={{ gap: 8 }}>
         <div className="between"><h2 className="h2">강점·약점</h2>{a.overall !== null && <span className="small muted">종합 <b className="num" style={{ color: 'var(--text)', fontSize: 18 }}>{a.overall}</b></span>}</div>
-        <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} />
+        <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={avg} />
+        <span className="small muted" style={{ textAlign: 'center', fontSize: 11 }}><span style={{ color: 'var(--accent-line)' }}>■</span> 나 · <span style={{ letterSpacing: -1 }}>- - -</span> {band.label} 평균</span>
         {(a.strong || a.weak) && <span className="small muted" style={{ textAlign: 'center' }}>{a.strong && <>강점 <b style={{ color: 'var(--text)' }}>{a.strong}</b></>}{a.strong && a.weak && ' · '}{a.weak && <>보완 <b style={{ color: 'var(--accent-text)' }}>{a.weak}</b></>}</span>}
         <div className="col" style={{ gap: 0 }}>
           {a.domains.map((x) => (
@@ -73,6 +78,68 @@ export function AthleteCard() {
         )}
         <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>기록에 적은 무게·개수·벤치마크·하이록스 구간을 일반적인 상위권 기준과 비교한 대략적인 점수예요. 기록이 쌓일수록 정확해져요.</span>
       </div>
+
+      <CompareCard ws={ws} />
     </section>
+  );
+}
+
+// 평균 분포 막대: 오른쪽일수록 잘하는 쪽. 10~90% 범위, 25~75% 진하게, 가운데 선 = 평균(중앙값)
+function DistBar({ m, q, mine }: { m: Metric; q: Quant; mine?: number }) {
+  const vals = [q[0], q[4], ...(mine !== undefined ? [mine] : [])];
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const x = (v: number) => { const t = (v - lo) / (hi - lo || 1); return (m.lower ? 1 - t : t) * 100; };
+  const seg = (a: number, b: number) => { const l = Math.min(x(a), x(b)), r = Math.max(x(a), x(b)); return { left: l + '%', width: r - l + '%' }; };
+  return (
+    <div style={{ position: 'relative', height: 26, margin: '4px 0 2px' }}>
+      <span style={{ position: 'absolute', top: 10, height: 6, borderRadius: 3, background: 'var(--line)', ...seg(q[0], q[4]) }} />
+      <span style={{ position: 'absolute', top: 10, height: 6, background: 'var(--line2)', ...seg(q[1], q[3]) }} />
+      <span style={{ position: 'absolute', top: 5, width: 2, height: 16, marginLeft: -1, background: 'var(--text2)', left: x(q[2]) + '%' }} />
+      {mine !== undefined && <span style={{ position: 'absolute', top: 6, width: 14, height: 14, marginLeft: -7, borderRadius: '50%', background: 'var(--accent-line)', border: '2px solid var(--text)', left: x(mine) + '%' }} />}
+    </div>
+  );
+}
+
+function CompareCard({ ws }: { ws: Workout[] }) {
+  const { profile } = useSession();
+  const [src, setSrc] = useState(false);
+  const band = bandIdx(profile);
+  const best = myBests(ws);
+  const rows = METRICS.map((m) => ({ m, q: quantOf(m.key, profile), mine: best[m.key] })).filter((r) => r.q) as { m: Metric; q: Quant; mine?: number }[];
+  rows.sort((a, b) => Number(b.mine !== undefined) - Number(a.mine !== undefined));
+  return (
+    <div className="card col" style={{ gap: 10 }}>
+      <div className="col" style={{ gap: 2 }}>
+        <h2 className="h2">평균과 비교</h2>
+        <span className="small muted">{band.label} · 운동하는 사람 기준</span>
+        {band.guessed && <span className="small" style={{ color: 'var(--accent-text)' }}>{!profile.birthYear && !profile.weight ? '출생연도와 체중' : !profile.birthYear ? '출생연도' : '체중'}을 넣으면 내 그룹과 정확히 비교해요 (위 수정)</span>}
+      </div>
+      {rows.map(({ m, q, mine }) => {
+        const beat = mine !== undefined ? Math.round(beatPct(mine, q, m.lower)) : null;
+        const d = mine !== undefined ? (m.lower ? q[2] - mine : mine - q[2]) : 0;
+        const good = d >= 0;
+        return (
+          <div key={m.key} className="col" style={{ gap: 0 }}>
+            <div className="between">
+              <span className="small" style={{ fontWeight: 700 }}>{m.name}</span>
+              {beat !== null ? <span className="small" style={{ fontWeight: 700, color: good ? 'var(--text)' : 'var(--accent-text)' }}>상위 {Math.max(1, 100 - beat)}%</span> : <span className="small muted">기록 없음</span>}
+            </div>
+            <DistBar m={m} q={q} mine={mine} />
+            <div className="between small muted" style={{ fontSize: 11 }}>
+              <span>평균 <b className="num" style={{ color: 'var(--text2)' }}>{fmtVal(m, q[2])}</b> · 상위 10% {fmtVal(m, m.lower ? q[0] : q[4])}</span>
+              {mine !== undefined && <span>나 <b className="num" style={{ color: 'var(--text)' }}>{fmtVal(m, mine)}</b> {Math.abs(d) < 1 ? '(평균)' : <>({good ? '+' : '−'}{m.unit === 'sec' ? fmtVal(m, Math.abs(d)) : Math.round(Math.abs(d)) + 'lb'})</>}</span>}
+            </div>
+          </div>
+        );
+      })}
+      <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>막대는 오른쪽일수록 잘하는 쪽이에요. 옅은 구간은 상위 10~90%, 진한 구간은 25~75%, 세로선은 평균(중앙값)이에요. 1RM은 근력 기록, Fran·Grace·Helen은 Rx 기록, 하이록스는 레이스 기록에서 가져와요. 3RM·5RM은 1RM으로 환산해요.</span>
+      <button type="button" className="toggle-row" aria-expanded={src} onClick={() => setSrc(!src)} style={{ minHeight: 36 }}><span className="small">자료 출처</span><span className="small muted">{src ? '닫기' : '보기'}</span></button>
+      {src && <div className="col small muted" style={{ gap: 6, fontSize: 11, lineHeight: 1.5 }}>
+        <span><b style={{ color: 'var(--text2)' }}>스쿼트·데드·클린앤저크·스내치·Fran·Grace·Helen</b>: {SOURCES.cf}</span>
+        <span><b style={{ color: 'var(--text2)' }}>벤치·스트릭트 프레스·프론트 스쿼트</b>: {SOURCES.sl}</span>
+        <span><b style={{ color: 'var(--text2)' }}>하이록스</b>: {SOURCES.hx}</span>
+      </div>}
+    </div>
   );
 }
