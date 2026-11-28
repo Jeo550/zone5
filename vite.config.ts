@@ -8,10 +8,13 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      useCredentials: true,
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'ZONE5',
         short_name: 'ZONE5',
+        id: './',
+        lang: 'ko',
         description: '크로스핏 · 하이록스 기록',
         theme_color: '#000000',
         background_color: '#000000',

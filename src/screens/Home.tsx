@@ -1,5 +1,6 @@
 import { db, type Workout } from '../lib/db';
 import { useState } from 'react';
+import { InstallCard } from '../Install';
 import { useLive, useSession, go } from '../App';
 import { lastBackup, runBackup } from './Settings';
 import { feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
@@ -43,6 +44,8 @@ export function Home() {
         </div>
         <p className="logo" style={{ margin: 0, fontSize: 26 }}>ZONE<b>5</b></p>
       </div>
+
+      <InstallCard />
 
       {ws.length >= 3 && Date.now() - lb > 7 * 86400000 && (
         <div className="card between" style={{ border: '1px solid var(--line2)' }}>
