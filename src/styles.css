@@ -46,8 +46,8 @@ input:focus, textarea:focus { outline: none; border-color: var(--accent-line); }
 .card-accent { background: var(--accent-bg); border: 1px solid var(--accent-border); border-radius: 14px; padding: 14px 16px; }
 .num { font-family: var(--num); font-weight: 700; }
 .display { font-family: var(--display); font-weight: 400; letter-spacing: 0.5px; line-height: 1; }
-.logo { font-family: var(--display); letter-spacing: 0.5px; }
-.logo b { color: var(--accent-line); font-weight: 400; }
+.logo { font-family: var(--display); letter-spacing: 0.04em; font-style: italic; transform: skewX(-10deg); transform-origin: left bottom; width: fit-content; }
+.logo b { color: var(--accent); font-weight: 400; }
 
 .btn { min-height: 52px; border-radius: 12px; border: 1px solid var(--line3); background: transparent; color: var(--text); font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; padding: 0 16px; }
 .btn-primary { background: var(--accent); border-color: var(--accent); font-weight: 900; }

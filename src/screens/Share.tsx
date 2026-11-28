@@ -48,10 +48,13 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement
   ctx.fillStyle = WHITE; ctx.textBaseline = 'alphabetic';
 
   if (o.logo) {
+    ctx.save();
+    ctx.translate(X, 150); ctx.transform(1, 0, -0.176, 1, 0, 0); // 로고처럼 10도 기울임
     ctx.font = '400 56px Anton'; ctx.textAlign = 'left';
-    ctx.fillText('ZONE', X, 150);
+    ctx.fillText('ZONE', 0, 0);
     const zw = ctx.measureText('ZONE').width;
-    ctx.fillStyle = '#B83A4B'; ctx.fillText('5', X + zw, 150); ctx.fillStyle = WHITE;
+    ctx.fillStyle = '#7A1F2B'; ctx.fillText('5', zw, 0);
+    ctx.restore(); ctx.fillStyle = WHITE;
   }
   if (o.date) {
     ctx.font = '700 36px "Space Grotesk", "Noto Sans KR"'; ctx.textAlign = 'right';
