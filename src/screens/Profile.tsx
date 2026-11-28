@@ -22,12 +22,15 @@ function Dots({ n }: { n: number }) {
   return <div className="pin-dots" aria-label={`${n}자리 입력됨`}>{[0, 1, 2, 3].map((i) => <span key={i} className={i < n ? 'on' : ''} />)}</div>;
 }
 
+export const validYear = (s: string) => { const y = Number(s); return y >= 1930 && y <= new Date().getFullYear() - 10 ? y : undefined; };
+
 export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: number) => void; canCancel: boolean; onCancel: () => void }) {
   const [step, setStep] = useState<'form' | 'pin' | 'pin2'>('form');
   const [name, setName] = useState('');
   const [box, setBox] = useState('');
   const [gender, setGender] = useState<'m' | 'f'>('m');
   const [weight, setWeight] = useState('');
+  const [birth, setBirth] = useState('');
   const [lock, setLock] = useState(true);
   const [pin, setPin] = useState('');
   const [pin1, setPin1] = useState('');
@@ -35,7 +38,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
   const fileRef = useRef<HTMLInputElement>(null);
 
   const save = async (pinValue?: string) => {
-    const p: Profile = { name: name.trim() || '나', box: box.trim(), gender, weight: Number(weight) || undefined, createdAt: Date.now() };
+    const p: Profile = { name: name.trim() || '나', box: box.trim(), gender, weight: Number(weight) || undefined, birthYear: validYear(birth), createdAt: Date.now() };
     if (pinValue) p.pinHash = await hashPin(pinValue);
     const id = await db.profiles.add(p);
     onDone(id as number);
@@ -98,6 +101,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
         </div>
         <label className="label">체중 kg (선택)<input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="예: 75" className="num" /></label>
       </div>
+      <label className="label">출생연도 (선택, 같은 나이대 평균과 비교할 때 써요)<input inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" className="num" /></label>
       <button type="button" className="toggle-row card" style={{ padding: '0 14px', border: '1px solid var(--line2)' }} aria-pressed={lock} onClick={() => setLock(!lock)}>
         <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>PIN으로 잠그기</span><span className="small muted">다른 사람이 내 기록을 못 열게</span></span>
         <span className={'box' + (lock ? ' on' : '')} aria-hidden="true">{lock && '✓'}</span>

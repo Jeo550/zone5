@@ -3,6 +3,7 @@ import { db, exportBackup, importBackup, hashPin, type Profile } from '../lib/db
 import { useLive, useSession } from '../App';
 import { today } from '../lib/util';
 import { AthleteCard } from './Athlete';
+import { validYear } from './Profile';
 import { driveBackup, driveRestore, getToken, googleReady, lastGoogleBackup, linkProfile, maskEmail, signOutGoogle } from '../lib/google';
 
 export const BACKUP_KEY = 'zone5-last-backup';
@@ -32,13 +33,14 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
   const [box, setBox] = useState(profile.box);
   const [gender, setGender] = useState(profile.gender);
   const [weight, setWeight] = useState(profile.weight ? String(profile.weight) : '');
+  const [birth, setBirth] = useState(profile.birthYear ? String(profile.birthYear) : '');
   const [newPin, setNewPin] = useState('');
   const [, force] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const lb = lastBackup();
 
   const saveProfile = async () => {
-    const patch: Partial<Profile> = { name: name.trim() || profile.name, box: box.trim(), gender, weight: Number(weight) || undefined };
+    const patch: Partial<Profile> = { name: name.trim() || profile.name, box: box.trim(), gender, weight: Number(weight) || undefined, birthYear: validYear(birth) };
     if (/^\d{4}$/.test(newPin)) patch.pinHash = await hashPin(newPin);
     await db.profiles.update(profile.id!, patch);
     setEdit(false); setNewPin(''); toast('저장했어요');
@@ -84,7 +86,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
         <span style={{ width: 52, height: 52, borderRadius: '50%', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{profile.name.slice(0, 1).toUpperCase()}</span>
         <span className="col" style={{ gap: 0, flex: 1 }}>
           <span style={{ fontWeight: 900, fontSize: 18 }}>{profile.name}</span>
-          <span className="small muted">{[profile.box, profile.gender === 'm' ? '남' : '여', profile.weight ? profile.weight + 'kg' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
+          <span className="small muted">{[profile.box, profile.gender === 'm' ? '남' : '여', profile.weight ? profile.weight + 'kg' : '', profile.birthYear ? (new Date().getFullYear() - profile.birthYear) + '세' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
         </span>
         <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setEdit(!edit)}>{edit ? '닫기' : '수정'}</button>
       </div>
@@ -97,6 +99,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
             <div className="label">성별<div className="seg" role="group" aria-label="성별"><button type="button" aria-pressed={gender === 'm'} onClick={() => setGender('m')}>남</button><button type="button" aria-pressed={gender === 'f'} onClick={() => setGender('f')}>여</button></div></div>
             <label className="label">체중 kg<input className="num" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
           </div>
+          <label className="label">출생연도<input className="num" inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" /></label>
           <label className="label">{profile.pinHash ? '새 PIN (바꿀 때만)' : 'PIN 4자리 설정'}<input className="num" inputMode="numeric" maxLength={4} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="••••" /></label>
           <button type="button" className="btn btn-light" onClick={saveProfile}>저장</button>
           {profile.pinHash && <button type="button" className="btn btn-ghost" onClick={removePin}>PIN 잠금 끄기</button>}
