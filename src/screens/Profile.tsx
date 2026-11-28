@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { InstallCard } from '../Install';
 import { db, hashPin, importBackup, type Profile } from '../lib/db';
+import { driveRestore, getToken, googleReady, maskEmail, whoAmI } from '../lib/google';
 
 function Logo({ size }: { size: number }) {
   return <p className="logo" style={{ margin: 0, fontSize: size, lineHeight: 0.9 }}>ZONE<b>5</b></p>;
@@ -55,6 +56,15 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
     catch (e) { setErr((e as Error).message); }
   };
   const alertless = (m: string) => setErr(m);
+  const restoreGoogle = async () => {
+    setErr('');
+    try {
+      const token = await getToken(undefined, true);
+      const r = await driveRestore(token);
+      if (!r) { setErr('이 구글 계정에는 ZONE5 백업이 없어요.'); return; }
+      setErr(`기록 ${r.workouts}개를 불러왔어요.`); setTimeout(() => location.reload(), 600);
+    } catch (e) { setErr((e as Error).message); }
+  };
 
   if (step !== 'form') {
     return (
@@ -96,7 +106,10 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
       <button type="submit" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }}>시작하기</button>
       {canCancel
         ? <button type="button" className="btn btn-ghost" onClick={onCancel}>취소</button>
-        : <button type="button" className="btn btn-ghost" style={{ textDecoration: 'underline' }} onClick={() => fileRef.current?.click()}>백업 파일에서 불러오기</button>}
+        : <>
+            {googleReady() && <button type="button" className="btn" onClick={restoreGoogle}>구글 계정에서 기록 불러오기</button>}
+            <button type="button" className="btn btn-ghost" style={{ textDecoration: 'underline' }} onClick={() => fileRef.current?.click()}>백업 파일에서 불러오기</button>
+          </>}
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) restore(f); }} />
     </form>
   );
@@ -105,25 +118,77 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
 export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { profiles: Profile[]; profile: Profile; onUnlock: () => void; onSwitch: (id: number) => void; onNew: () => void }) {
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
+  const [mode, setMode] = useState<'enter' | 'forgot' | 'new1' | 'new2'>('enter');
+  const [first, setFirst] = useState('');
+  const [busy, setBusy] = useState(false);
+  const linked = !!profile.googleSub;
+
   const digit = async (d: string) => {
     const next = (pin + d).slice(0, 4);
     setPin(next); setErr('');
-    if (next.length === 4) {
+    if (next.length < 4) return;
+    if (mode === 'enter') {
       if ((await hashPin(next)) === profile.pinHash) onUnlock();
       else { setErr('PIN이 맞지 않아요.'); setTimeout(() => setPin(''), 400); }
+    } else if (mode === 'new1') { setFirst(next); setTimeout(() => { setPin(''); setMode('new2'); }, 150); }
+    else if (mode === 'new2') {
+      if (next === first) { await db.profiles.update(profile.id!, { pinHash: await hashPin(next) }); onUnlock(); }
+      else { setErr('PIN이 달라요. 처음부터 다시 정해 주세요.'); setTimeout(() => { setPin(''); setFirst(''); setMode('new1'); }, 600); }
     }
   };
+
+  // 구글로 본인 확인 → 새 PIN
+  const verifyGoogle = async () => {
+    setBusy(true); setErr('');
+    try {
+      const token = await getToken(profile.googleEmail, true);
+      const me = await whoAmI(token);
+      if (me.sub !== profile.googleSub) { setErr(`이 프로필에 연결된 계정(${maskEmail(profile.googleEmail)})이 아니에요.`); return; }
+      setPin(''); setMode('new1');
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const resetProfile = async () => {
+    if (!confirm(`${profile.name} 프로필과 기록을 모두 지우고 새로 시작할까요? 되돌릴 수 없어요.`)) return;
+    await db.transaction('rw', db.profiles, db.workouts, async () => { await db.workouts.where('profileId').equals(profile.id!).delete(); await db.profiles.delete(profile.id!); });
+    location.reload();
+  };
+
+  if (mode === 'forgot') {
+    return (
+      <div className="screen" style={{ gap: 16, paddingTop: 60 }}>
+        <Logo size={40} />
+        <h1 className="h1" style={{ fontSize: 22 }}>PIN을 잊었어요</h1>
+        {linked ? (
+          <>
+            <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>이 프로필은 구글 계정 <b style={{ color: 'var(--text)' }}>{maskEmail(profile.googleEmail)}</b>에 연결돼 있어요. 같은 계정으로 로그인하면 기록은 그대로 두고 새 PIN을 정할 수 있어요.</p>
+            <button type="button" className="btn btn-light" disabled={busy} onClick={verifyGoogle}>{busy ? '확인 중…' : '구글로 본인 확인'}</button>
+          </>
+        ) : (
+          <>
+            <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>이 프로필은 구글 계정에 연결돼 있지 않아서 PIN을 되찾을 수 없어요. 기록은 이 폰에만 있어서 저희도 볼 수 없어요.</p>
+            <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>백업 파일이 있으면 새 프로필 화면에서 불러올 수 있어요. 앞으로는 내 정보에서 구글 계정을 연결해 두세요.</p>
+            <button type="button" className="btn" onClick={resetProfile} style={{ color: 'var(--accent-text)' }}>이 프로필 지우고 새로 시작</button>
+          </>
+        )}
+        {err && <p className="small" style={{ margin: 0, color: 'var(--accent-text)' }}>{err}</p>}
+        <button type="button" className="btn btn-ghost" onClick={() => { setMode('enter'); setErr(''); }}>PIN 다시 입력하기</button>
+      </div>
+    );
+  }
+
   return (
     <div className="screen" style={{ alignItems: 'center', gap: 22, paddingTop: 70 }}>
       <Logo size={40} />
       <div className="col" style={{ alignItems: 'center', gap: 6 }}>
         <span style={{ width: 64, height: 64, borderRadius: '50%', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 700 }}>{profile.name.slice(0, 1).toUpperCase()}</span>
         <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{profile.name}</p>
-        <p className="small muted" style={{ margin: 0 }}>PIN 4자리를 입력하세요</p>
+        {linked && mode === 'enter' && <p className="small muted" style={{ margin: 0 }}>{maskEmail(profile.googleEmail)}</p>}
+        <p className="small muted" style={{ margin: 0 }}>{mode === 'enter' ? 'PIN 4자리를 입력하세요' : mode === 'new1' ? '새 PIN 4자리를 정해 주세요' : '한 번 더 입력해 주세요'}</p>
       </div>
       <Dots n={pin.length} />
       {err && <p className="small" style={{ margin: 0, color: 'var(--accent-text)' }}>{err}</p>}
       <PinPad onDigit={digit} onDelete={() => setPin(pin.slice(0, -1))} />
+      {mode === 'enter' && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => { setPin(''); setErr(''); setMode('forgot'); }}>PIN을 잊었어요</button>}
       <div className="chips" style={{ justifyContent: 'center' }}>
         {profiles.filter((p) => p.id !== profile.id).map((p) => <button key={p.id} type="button" className="chip" onClick={() => { setPin(''); onSwitch(p.id!); }}>{p.name}(으)로 바꾸기</button>)}
         <button type="button" className="chip" onClick={onNew}>+ 새 프로필</button>

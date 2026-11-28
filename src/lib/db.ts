@@ -10,6 +10,8 @@ export interface Profile {
   gender: 'm' | 'f';
   weight?: number;
   pinHash?: string;
+  googleSub?: string; // 연결된 구글 계정 (PIN 찾기·드라이브 백업)
+  googleEmail?: string;
   createdAt: number;
 }
 

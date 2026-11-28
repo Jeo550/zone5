@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { InstallCard } from '../Install';
 import { useLive, useSession, go } from '../App';
 import { lastBackup, runBackup } from './Settings';
+import { googleReady, lastGoogleBackup } from '../lib/google';
 import { setsLabel, feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
 
 export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void }) {
@@ -47,7 +48,14 @@ export function Home() {
 
       <InstallCard />
 
-      {ws.length >= 3 && Date.now() - lb > 7 * 86400000 && (
+      {googleReady() && !profile.googleSub && ws.length >= 1 && (
+        <a href="#/settings" className="card between" style={{ border: '1px solid var(--line2)', textDecoration: 'none' }}>
+          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>구글 계정 연결하기</span><span className="small muted">자동 백업 + PIN을 잊어도 찾을 수 있어요</span></span>
+          <span className="muted">›</span>
+        </a>
+      )}
+
+      {ws.length >= 3 && Date.now() - Math.max(lb, lastGoogleBackup()) > 7 * 86400000 && !(profile.googleSub && Date.now() - lastGoogleBackup() < 7 * 86400000) && (
         <div className="card between" style={{ border: '1px solid var(--line2)' }}>
           <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>이번 주 백업할 때예요</span><span className="small muted">iCloud나 구글 드라이브에 저장해 두세요</span></span>
           <button type="button" className="btn btn-light" style={{ minHeight: 40 }} onClick={async () => { if ((await runBackup()) !== 'cancelled') { setLb(Date.now()); toast('백업했어요'); } }}>백업</button>
