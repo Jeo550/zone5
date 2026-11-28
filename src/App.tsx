@@ -8,6 +8,9 @@ import { History } from './screens/History';
 import { Share } from './screens/Share';
 import { Settings } from './screens/Settings';
 import { Nav } from './Nav';
+import { Timer } from './screens/Timer';
+import { CrossFit } from './screens/CrossFit';
+import { Hyrox, HyroxRace } from './screens/Hyrox';
 
 export function useLive<T>(fn: () => Promise<T>, deps: unknown[], init: T): T {
   const [v, setV] = useState<T>(init);
@@ -60,7 +63,11 @@ export function App() {
 
   let screen;
   switch (route.name) {
-    case 'record': screen = <Record editId={Number(route.params.get('id')) || undefined} date={route.params.get('d') || undefined} sport={route.params.get('s') || undefined} key={route.params.toString()} />; break;
+    case 'record': screen = <Record editId={Number(route.params.get('id')) || undefined} date={route.params.get('d') || undefined} sport={route.params.get('s') || undefined} again={Number(route.params.get('again')) || undefined} resume={route.params.get('resume') === '1'} bench={route.params.get('bench') || undefined} key={route.params.toString()} />; break;
+    case 'crossfit': screen = <CrossFit />; break;
+    case 'hyrox': screen = <Hyrox />; break;
+    case 'hyrox-race': screen = <HyroxRace />; break;
+    case 'timer': screen = <Timer key={route.params.toString()} />; break;
     case 'history': screen = <History initial={route.params.get('d') || undefined} />; break;
     case 'share': screen = <Share id={Number(route.params.get('id'))} />; break;
     case 'settings': screen = <Settings onNewProfile={() => setCreating(true)} onSwitch={(id) => { choose(id); setUnlocked(false); try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } }} />; break;
@@ -70,7 +77,7 @@ export function App() {
     <Ctx.Provider value={{ profile, toast }}>
       <div className="app">
         {screen}
-        <Nav current={route.name} />
+        {route.name !== 'timer' && route.name !== 'hyrox-race' && <Nav current={route.name} />}
         {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       </div>
     </Ctx.Provider>

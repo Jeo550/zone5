@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
+import { Splits } from './Hyrox';
 import { setsLabel, displayResult, labelDate, moveText, parseYmd, today, ymd } from '../lib/util';
 
 export function History({ initial }: { initial?: string }) {
@@ -53,7 +54,7 @@ export function History({ initial }: { initial?: string }) {
             <button type="button" onClick={() => setOpen(open === w.id ? null : w.id!)} style={{ background: 'transparent', border: 'none', padding: 0, textAlign: 'left' }} aria-expanded={open === w.id}>
               <div className="between">
                 <span className="col" style={{ gap: 2 }}>
-                  <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · RX' : ''}{w.durationMin ? ` · ${w.durationMin}분` : ''}</span>
+                  <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · Rx' : ' · 스케일'}{w.team && w.team > 1 ? ' · 2인 팀' : ''}{w.capMin && w.format === 'For Time' ? ` · 캡 ${w.capMin}분` : ''}{w.durationMin ? ` · ${w.durationMin}분` : ''}</span>
                   <span style={{ fontWeight: 900, fontSize: 18 }}>{w.name}</span>
                 </span>
                 <span className="row">{w.pr && <span className="pr">PR</span>}<span className="num" style={{ fontSize: 22 }}>{displayResult(w.format, w.result) || '-'}</span></span>
@@ -61,11 +62,13 @@ export function History({ initial }: { initial?: string }) {
             </button>
             {open === w.id && (
               <div className="col" style={{ gap: 8 }}>
+                {w.splits && w.splits.length > 0 && <Splits splits={w.splits} />}
                 {w.moves.length > 0 && <div className="col" style={{ gap: 2 }}>{w.moves.map((mv, i) => <span key={i} className="small" style={{ color: 'var(--text2)' }}>{moveText(mv)}</span>)}</div>}
                 {w.tags.length > 0 && <div className="chips">{w.tags.map((tg) => <span key={tg} className="tag">{tg}</span>)}</div>}
                 {w.good && <p className="small" style={{ margin: 0 }}><b>잘한 점</b> <span className="muted">{w.good}</span></p>}
                 {w.bad && <p className="small" style={{ margin: 0 }}><b>아쉬운 점</b> <span className="muted">{w.bad}</span></p>}
                 {w.next && <p className="small" style={{ margin: 0 }}><b style={{ color: 'var(--accent-text)' }}>다음엔</b> <span className="muted">{w.next}</span></p>}
+                <button type="button" className="btn btn-light" onClick={() => go('record?again=' + w.id)}>이 WOD 다시 하기</button>
                 <div className="grid3">
                   <button type="button" className="btn" onClick={() => go('share?id=' + w.id)}>공유</button>
                   <button type="button" className="btn" onClick={() => go('record?id=' + w.id)}>고치기</button>

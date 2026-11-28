@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { db, exportBackup, importBackup, hashPin, type Profile } from '../lib/db';
 import { useLive, useSession } from '../App';
 import { today } from '../lib/util';
+import { AthleteCard } from './Athlete';
 
 export const BACKUP_KEY = 'zone5-last-backup';
 export function lastBackup(): number { try { return Number(localStorage.getItem(BACKUP_KEY)) || 0; } catch { return 0; } }
@@ -87,6 +88,8 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
           {profile.pinHash && <button type="button" className="btn btn-ghost" onClick={removePin}>PIN 잠금 끄기</button>}
         </div>
       )}
+
+      <AthleteCard />
 
       <section className="col" style={{ gap: 8 }}>
         <h2 className="h2">백업</h2>
