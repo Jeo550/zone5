@@ -14,6 +14,7 @@ export interface Profile {
   pinHash?: string;
   googleSub?: string; // 연결된 구글 계정 (PIN 찾기·드라이브 백업)
   googleEmail?: string;
+  avatar?: string; // 프로필 사진 (작은 JPEG data URL)
   createdAt: number;
 }
 
