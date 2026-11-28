@@ -1,4 +1,3 @@
-import { titleById } from '../lib/titles';
 import { levels } from '../lib/level';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, type Workout } from '../lib/db';
@@ -12,10 +11,10 @@ const INK = '#0B0B0B';
 const hasHangul = (s: string) => /[가-힣ㄱ-ㅎ]/.test(s);
 const fontFor = (s: string, px: number) => (hasHangul(s) ? `900 ${px}px "Noto Sans KR"` : `400 ${px}px Anton, "Noto Sans KR"`);
 
-type Opt = 'pr' | 'level' | 'title' | 'moves' | 'muscles' | 'streak' | 'date' | 'logo';
+type Opt = 'pr' | 'level' | 'moves' | 'muscles' | 'streak' | 'date' | 'logo';
 const OPTS: { k: Opt; label: string }[] = [
   { k: 'pr', label: 'PR 표시' }, { k: 'moves', label: '동작·무게' }, { k: 'muscles', label: '쓴 근육' },
-  { k: 'level', label: '레벨' }, { k: 'title', label: '내 수식어' }, { k: 'streak', label: '연속 기록' }, { k: 'date', label: '날짜' }, { k: 'logo', label: 'ZONE5 로고' }
+  { k: 'level', label: '레벨' }, { k: 'streak', label: '연속 기록' }, { k: 'date', label: '날짜' }, { k: 'logo', label: 'ZONE5 로고' }
 ];
 
 type Tpl = 'bottom' | 'center' | 'split' | 'band';
@@ -61,7 +60,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number, start: nu
   return px;
 }
 
-async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElement | null, o: Record<Opt, boolean>, st: number, tpl: Tpl, look: Look, title = '', level = '') {
+async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElement | null, o: Record<Opt, boolean>, st: number, tpl: Tpl, look: Look, level = '') {
   const txt = [w.name, w.format, w.result, w.date, 'ZONE5PR', '연속일 · lb', ...w.moves.map(moveText), musclesOf(w).join('')].join('').toUpperCase();
   await Promise.all(['400 100px Anton', '900 100px "Noto Sans KR"', '400 40px "Noto Sans KR"', '700 40px "Space Grotesk"'].map((f) => document.fonts.load(f, txt).catch(() => null)));
   const { H, sticker } = look;
@@ -113,7 +112,6 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
 
   const extras: string[] = [];
   if (o.level && level) extras.push(level);
-  if (o.title && title) extras.push(title);
   if (o.moves && w.sport === 'crossfit' && w.sets && w.sets > 1) extras.push(`${w.sets} ${w.format === '근력' ? 'SETS' : 'ROUNDS'}`);
   if (o.moves && w.moves.length) extras.push(...w.moves.slice(0, 5).map(moveText));
   if (o.muscles) { const ms = musclesOf(w); if (ms.length) extras.push(ms.join(' · ')); }
@@ -265,7 +263,7 @@ export function Share({ id }: { id: number }) {
   const [tone, setTone] = useState(0);
   const [ts, setTs] = useState(1);
   const [mode, setMode] = useState<Mode>('photo');
-  const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, level: false, title: false, moves: false, muscles: false, streak: false, date: false, logo: true });
+  const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, level: false, moves: false, muscles: false, streak: false, date: false, logo: true });
   const [tpl, setTplState] = useState<Tpl>(() => stored(KEY.tpl, TPLS.map((t) => t.k), 'bottom'));
   const [ratio, setRatioState] = useState<Ratio>(() => stored(KEY.ratio, RATIOS.map((r) => r.k), '9:16'));
   const [color, setColorState] = useState<Color>(() => stored(KEY.color, COLORS.map((c) => c.k), 'white'));
@@ -292,7 +290,7 @@ export function Share({ id }: { id: number }) {
     let alive = true;
     const work = workRef.current || (workRef.current = document.createElement('canvas'));
     const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone, ts };
-    draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tpl, look, titleById(profile.title)?.name, lvText).then(() => {
+    draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tpl, look, lvText).then(() => {
       if (!alive || !viewRef.current) return;
       const view = viewRef.current;
       if (sticker) { stickerize(work, view, o.logo, o.date ? w.date.replace(/-/g, '.') : '', color); return; }
@@ -301,7 +299,7 @@ export function Share({ id }: { id: number }) {
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w?.id, w?.result, src, o, st, tpl, profile.title, lvText, H, sticker, color, zoom, pan, tone, ts]);
+  }, [w?.id, w?.result, src, o, st, tpl, lvText, H, sticker, color, zoom, pan, tone, ts]);
 
   const resetPhoto = () => { setZoom(1); setPan({ x: 0, y: 0 }); setTone(0); };
   const onPhoto = (f: File) => {

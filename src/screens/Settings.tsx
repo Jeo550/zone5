@@ -32,7 +32,10 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
   const profiles = useLive(() => db.profiles.toArray(), [], [] as Profile[]);
   const allWs = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
   const count = allWs.length;
-  const tCount = useMemo(() => ({ got: earnedTitles(allWs, profile).earned.size, week: SPORTS.reduce((a, sp) => a + missionsFor('week', periodKey('week', today()), allWs, sp.id).filter((m) => m.done).length, 0) }), [allWs, profile]);
+  const owned = useMemo(() => { const e = earnedTitles(allWs, profile).earned; const order = { l: 0, p: 1, g: 2, s: 3, b: 4 } as Record<string, number>; return TITLES.filter((t) => e.has(t.id)).sort((a, b) => order[a.tier] - order[b.tier]); }, [allWs, profile]);
+  const [pick, setPick] = useState(false);
+  const wearTitle = async (id?: string) => { await db.profiles.update(profile.id!, { title: id }); toast(id ? `'${titleById(id)!.name}' 수식어를 달았어요` : '수식어를 뗐어요'); setPick(false); };
+  const tCount = useMemo(() => ({ got: owned.length, week: SPORTS.reduce((a, sp) => a + missionsFor('week', periodKey('week', today()), allWs, sp.id).filter((m) => m.done).length, 0) }), [allWs, profile]);
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(profile.name);
   const [box, setBox] = useState(profile.box);
@@ -91,11 +94,26 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
         <span style={{ width: 52, height: 52, borderRadius: '50%', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{profile.name.slice(0, 1).toUpperCase()}</span>
         <span className="col" style={{ gap: 0, flex: 1 }}>
           <span style={{ fontWeight: 900, fontSize: 18 }}>{profile.name}</span>
-          {titleById(profile.title) && <span><TitleBadge t={titleById(profile.title)!} size="s" /></span>}
+          <button type="button" onClick={() => setPick(!pick)} style={{ background: 'none', border: 'none', padding: '2px 0', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 6 }} aria-expanded={pick}>
+            {titleById(profile.title) ? <TitleBadge t={titleById(profile.title)!} size="s" /> : <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>+ 수식어 달기</span>}
+            <span className="small muted">{pick ? '▴' : '▾'}</span>
+          </button>
           <span className="small muted">{[profile.box, profile.gender === 'm' ? '남' : '여', profile.weight ? profile.weight + 'kg' : '', profile.birthYear ? (new Date().getFullYear() - profile.birthYear) + '세' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
         </span>
         <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setEdit(!edit)}>{edit ? '닫기' : '수정'}</button>
       </div>
+
+      {pick && (
+        <div className="card col" style={{ gap: 10 }}>
+          <span className="small muted">내가 얻은 수식어 {owned.length}개 중 하나만 달 수 있어요. 홈과 내 정보에 보여요.</span>
+          {owned.length === 0 ? <span className="small">아직 얻은 수식어가 없어요. <a href="#/titles">조건 보기</a></span> : (
+            <div className="chips" style={{ maxHeight: 260, overflowY: 'auto' }}>
+              <button type="button" className="chip" aria-pressed={!profile.title} onClick={() => wearTitle(undefined)}>없음</button>
+              {owned.map((t) => <button key={t.id} type="button" onClick={() => wearTitle(t.id)} aria-pressed={profile.title === t.id} style={{ background: 'none', border: 'none', padding: 2, borderRadius: 8, outline: profile.title === t.id ? '2px solid var(--accent)' : 'none' }}><TitleBadge t={t} size="s" /></button>)}
+            </div>
+          )}
+        </div>
+      )}
 
       {edit && (
         <div className="card col" style={{ gap: 12 }}>
