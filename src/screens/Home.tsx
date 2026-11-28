@@ -1,6 +1,8 @@
 import { db, type Workout } from '../lib/db';
 import { useState } from 'react';
 import { InstallCard } from '../Install';
+import { earnedTitles, missionsFor, periodKey, titleById } from '../lib/titles';
+import { TitleBadge, markSeen, seenTitles } from './Titles';
 import { useLive, useSession, go } from '../App';
 import { lastBackup, runBackup } from './Settings';
 import { googleReady, lastGoogleBackup } from '../lib/google';
@@ -42,11 +44,27 @@ export function Home() {
         <div className="col" style={{ gap: 2 }}>
           <span className="small muted">{labelDate(t)}</span>
           <h1 className="h1">{profile.name}</h1>
+          {titleById(profile.title) && <span><TitleBadge t={titleById(profile.title)!} size="s" /></span>}
         </div>
         <p className="logo" style={{ margin: 0, fontSize: 26 }}>ZONE<b>5</b></p>
       </div>
 
       <InstallCard />
+
+      {ws.length > 0 && (() => {
+        const ms = missionsFor('week', periodKey('week', t), ws), done = ms.filter((m) => m.done).length;
+        const { earned } = earnedTitles(ws, profile), seen = seenTitles(profile.id!);
+        if (!seen) markSeen(profile.id!, earned);
+        const fresh = seen ? [...earned].filter((id) => !seen.has(id)) : [];
+        const next = ms.find((m) => !m.done);
+        return (
+          <a href="#/titles" className="card col" style={{ gap: 6, textDecoration: 'none', border: fresh.length ? '1px solid var(--accent-line)' : '1px solid var(--line2)' }}>
+            <div className="between"><span style={{ fontWeight: 700 }}>이번 주 미션 {done}/{ms.length}</span><span className="muted">›</span></div>
+            {next ? <span className="small muted">다음: {next.text} ({next.cur}/{next.goal})</span> : <span className="small" style={{ color: 'var(--accent-text)' }}>이번 주 미션 모두 클리어!</span>}
+            {fresh.length > 0 && <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}><span className="pr">NEW</span>{fresh.slice(0, 3).map((id) => <TitleBadge key={id} t={titleById(id)!} size="s" />)}{fresh.length > 3 && <span className="small muted">외 {fresh.length - 3}개</span>}</span>}
+          </a>
+        );
+      })()}
 
       {googleReady() && !profile.googleSub && ws.length >= 1 && (
         <a href="#/settings" className="card between" style={{ border: '1px solid var(--line2)', textDecoration: 'none' }}>

@@ -7,6 +7,7 @@ import { Record } from './screens/Record';
 import { History } from './screens/History';
 import { Share } from './screens/Share';
 import { Settings } from './screens/Settings';
+import { Titles } from './screens/Titles';
 import { Nav } from './Nav';
 import { driveBackup, hasToken, getToken } from './lib/google';
 import { Timer } from './screens/Timer';
@@ -84,6 +85,7 @@ export function App() {
     case 'timer': screen = <Timer key={route.params.toString()} />; break;
     case 'history': screen = <History initial={route.params.get('d') || undefined} />; break;
     case 'share': screen = <Share id={Number(route.params.get('id'))} />; break;
+    case 'titles': screen = <Titles />; break;
     case 'settings': screen = <Settings onNewProfile={() => setCreating(true)} onSwitch={(id) => { choose(id); setUnlocked(false); try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } }} />; break;
     default: screen = <Home />;
   }

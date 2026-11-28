@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react';
-import { db, exportBackup, importBackup, hashPin, type Profile } from '../lib/db';
+import { db, exportBackup, importBackup, hashPin, type Profile, type Workout } from '../lib/db';
 import { useLive, useSession } from '../App';
 import { today } from '../lib/util';
 import { AthleteCard } from './Athlete';
+import { TitleBadge } from './Titles';
+import { TITLES, earnedTitles, missionsFor, periodKey, titleById } from '../lib/titles';
+import { useMemo } from 'react';
 import { validYear } from './Profile';
 import { driveBackup, driveRestore, getToken, googleReady, lastGoogleBackup, linkProfile, maskEmail, signOutGoogle } from '../lib/google';
 
@@ -27,7 +30,9 @@ export async function runBackup(): Promise<'shared' | 'downloaded' | 'cancelled'
 export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void; onSwitch: (id: number) => void }) {
   const { profile, toast } = useSession();
   const profiles = useLive(() => db.profiles.toArray(), [], [] as Profile[]);
-  const count = useLive(() => db.workouts.where('profileId').equals(profile.id!).count(), [profile.id], 0);
+  const allWs = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
+  const count = allWs.length;
+  const tCount = useMemo(() => ({ got: earnedTitles(allWs, profile).earned.size, week: missionsFor('week', periodKey('week', today()), allWs).filter((m) => m.done).length }), [allWs, profile]);
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(profile.name);
   const [box, setBox] = useState(profile.box);
@@ -86,6 +91,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
         <span style={{ width: 52, height: 52, borderRadius: '50%', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{profile.name.slice(0, 1).toUpperCase()}</span>
         <span className="col" style={{ gap: 0, flex: 1 }}>
           <span style={{ fontWeight: 900, fontSize: 18 }}>{profile.name}</span>
+          {titleById(profile.title) && <span><TitleBadge t={titleById(profile.title)!} size="s" /></span>}
           <span className="small muted">{[profile.box, profile.gender === 'm' ? '남' : '여', profile.weight ? profile.weight + 'kg' : '', profile.birthYear ? (new Date().getFullYear() - profile.birthYear) + '세' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
         </span>
         <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setEdit(!edit)}>{edit ? '닫기' : '수정'}</button>
@@ -105,6 +111,11 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
           {profile.pinHash && <button type="button" className="btn btn-ghost" onClick={removePin}>PIN 잠금 끄기</button>}
         </div>
       )}
+
+      <a href="#/titles" className="card between" style={{ textDecoration: 'none', border: '1px solid var(--line2)' }}>
+        <span className="col" style={{ gap: 2 }}><span style={{ fontWeight: 700 }}>수식어·미션</span><span className="small muted">수식어 {tCount.got}/{TITLES.length}개 · 이번 주 미션 {tCount.week}/3</span></span>
+        <span className="muted">›</span>
+      </a>
 
       <AthleteCard />
 

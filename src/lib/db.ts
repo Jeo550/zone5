@@ -10,6 +10,7 @@ export interface Profile {
   gender: 'm' | 'f';
   weight?: number;
   birthYear?: number;
+  title?: string; // 프로필에 단 수식어 id
   pinHash?: string;
   googleSub?: string; // 연결된 구글 계정 (PIN 찾기·드라이브 백업)
   googleEmail?: string;
