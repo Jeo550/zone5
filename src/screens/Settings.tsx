@@ -6,6 +6,7 @@ import { AthleteCard } from './Athlete';
 import { TitleBadge } from './Titles';
 import { SPORTS, TITLES, earnedTitles, missionsFor, periodKey, titleById } from '../lib/titles';
 import { useMemo } from 'react';
+import { Avatar, makeAvatar } from '../Avatar';
 import { validYear } from './Profile';
 import { driveBackup, driveRestore, getToken, googleReady, lastGoogleBackup, linkProfile, maskEmail, signOutGoogle } from '../lib/google';
 
@@ -34,6 +35,8 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
   const count = allWs.length;
   const owned = useMemo(() => { const e = earnedTitles(allWs, profile).earned; const order = { l: 0, p: 1, g: 2, s: 3, b: 4 } as Record<string, number>; return TITLES.filter((t) => e.has(t.id)).sort((a, b) => order[a.tier] - order[b.tier]); }, [allWs, profile]);
   const [pick, setPick] = useState(false);
+  const avRef = useRef<HTMLInputElement>(null);
+  const setAvatar = async (f?: File) => { try { const a = f ? await makeAvatar(f) : undefined; await db.profiles.update(profile.id!, { avatar: a }); toast(a ? '프로필 사진을 바꿨어요' : '프로필 사진을 뺐어요'); } catch (e) { toast((e as Error).message); } };
   const wearTitle = async (id?: string) => { await db.profiles.update(profile.id!, { title: id }); toast(id ? `'${titleById(id)!.name}' 수식어를 달았어요` : '수식어를 뗐어요'); setPick(false); };
   const tCount = useMemo(() => ({ got: owned.length, week: SPORTS.reduce((a, sp) => a + missionsFor('week', periodKey('week', today()), allWs, sp.id).filter((m) => m.done).length, 0) }), [allWs, profile]);
   const [edit, setEdit] = useState(false);
@@ -91,7 +94,13 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
     <main className="screen">
       <h1 className="h1">내 정보</h1>
       <div className="card row" style={{ gap: 14 }}>
-        <span style={{ width: 52, height: 52, borderRadius: '50%', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{profile.name.slice(0, 1).toUpperCase()}</span>
+        <button type="button" aria-label="프로필 사진 바꾸기" onClick={() => avRef.current?.click()} style={{ position: 'relative', background: 'none', border: 'none', padding: 0, flexShrink: 0 }}>
+          <Avatar p={profile} size={56} />
+          <span aria-hidden="true" style={{ position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#EDEBE7" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
+          </span>
+        </button>
+        <input ref={avRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setAvatar(f); e.target.value = ''; }} />
         <span className="col" style={{ gap: 0, flex: 1 }}>
           <span style={{ fontWeight: 900, fontSize: 18 }}>{profile.name}</span>
           <button type="button" onClick={() => setPick(!pick)} style={{ background: 'none', border: 'none', padding: '2px 0', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 6 }} aria-expanded={pick}>
@@ -125,6 +134,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
           </div>
           <label className="label">출생연도<input className="num" inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" /></label>
           <label className="label">{profile.pinHash ? '새 PIN (바꿀 때만)' : 'PIN 4자리 설정'}<input className="num" inputMode="numeric" maxLength={4} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="••••" /></label>
+          {profile.avatar && <button type="button" className="btn" onClick={() => setAvatar()}>프로필 사진 빼기</button>}
           <button type="button" className="btn btn-light" onClick={saveProfile}>저장</button>
           {profile.pinHash && <button type="button" className="btn btn-ghost" onClick={removePin}>PIN 잠금 끄기</button>}
         </div>

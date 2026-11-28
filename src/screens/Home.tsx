@@ -4,6 +4,7 @@ import { InstallCard } from '../Install';
 import { levels, saveSeenLevels, seenLevels } from '../lib/level';
 import { LevelUp, XpBar } from '../Level';
 import { earnedTitles, missionsFor, periodKey, titleById, type SportId } from '../lib/titles';
+import { Avatar } from '../Avatar';
 import { TitleBadge, markSeen, seenTitles } from './Titles';
 import { useLive, useSession, go } from '../App';
 import { lastBackup, runBackup } from './Settings';
@@ -54,11 +55,14 @@ export function Home() {
   return (
     <main className="screen">
       <div className="between">
-        <div className="col" style={{ gap: 2 }}>
+        <a href="#/settings" className="row" style={{ gap: 12, textDecoration: 'none', color: 'inherit', minWidth: 0 }}>
+        <Avatar p={profile} size={48} />
+        <div className="col" style={{ gap: 2, minWidth: 0 }}>
           <span className="small muted">{labelDate(t)}</span>
           <h1 className="h1">{profile.name} {ws.length > 0 && <span className="num" style={{ fontSize: 16, color: 'var(--accent-text)', verticalAlign: 'middle' }}>LV.{lv.total.level}</span>}</h1>
           {titleById(profile.title) && <span><TitleBadge t={titleById(profile.title)!} size="s" /></span>}
         </div>
+        </a>
         <p className="logo" style={{ margin: 0, fontSize: 26 }}>ZONE<b>5</b></p>
       </div>
 

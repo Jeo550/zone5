@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { InstallCard } from '../Install';
 import { db, hashPin, importBackup, type Profile } from '../lib/db';
+import { Avatar } from '../Avatar';
 import { driveRestore, getToken, googleReady, maskEmail, whoAmI } from '../lib/google';
 
 function Logo({ size }: { size: number }) {
@@ -184,7 +185,7 @@ export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { p
     <div className="screen" style={{ alignItems: 'center', gap: 22, paddingTop: 70 }}>
       <Logo size={40} />
       <div className="col" style={{ alignItems: 'center', gap: 6 }}>
-        <span style={{ width: 64, height: 64, borderRadius: '50%', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 700 }}>{profile.name.slice(0, 1).toUpperCase()}</span>
+        <Avatar p={profile} size={64} />
         <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{profile.name}</p>
         {linked && mode === 'enter' && <p className="small muted" style={{ margin: 0 }}>{maskEmail(profile.googleEmail)}</p>}
         <p className="small muted" style={{ margin: 0 }}>{mode === 'enter' ? 'PIN 4자리를 입력하세요' : mode === 'new1' ? '새 PIN 4자리를 정해 주세요' : '한 번 더 입력해 주세요'}</p>
