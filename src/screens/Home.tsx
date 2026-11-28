@@ -11,7 +11,7 @@ export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void })
       <span className="num muted" style={{ width: 40, fontSize: 13 }}>{relDay(w.date)}</span>
       <span className="col" style={{ flex: 1, gap: 0, minWidth: 0 }}>
         <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.name || w.format}</span>
-        <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · RX' : ''}</span>
+        <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · Rx' : ' · 스케일'}{w.team && w.team > 1 ? ' · 2인 팀' : ''}{w.capMin && w.format === 'For Time' ? ` · 캡 ${w.capMin}분` : ''}</span>
       </span>
       {w.pr && <span className="pr">PR</span>}
       <span className="num" style={{ fontSize: 17 }}>{displayResult(w.format, w.result) || '-'}</span>
@@ -63,10 +63,10 @@ export function Home() {
 
       <div className="grid2">
         {([['crossfit', 'CROSSFIT', lastCf], ['hyrox', 'HYROX', lastHx]] as const).map(([s, label, last]) => (
-          <button key={s} type="button" className="card" onClick={() => go('record?s=' + s)} style={{ border: '1px solid var(--line2)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 120 }}>
+          <button key={s} type="button" className="card" onClick={() => go(s)} style={{ border: '1px solid var(--line2)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 120 }}>
             <span className="display" style={{ fontSize: 26 }}>{label}</span>
             <span className="small muted" style={{ marginTop: 'auto' }}>{last ? '최근 · ' + (last.name || last.format) : '아직 기록 없음'}</span>
-            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>+ 기록하기</span>
+            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>{s === 'crossfit' ? '벤치마크 · 타이머 ›' : '목표 페이스 · 스톱워치 ›'}</span>
           </button>
         ))}
       </div>

@@ -36,12 +36,14 @@ export function relDay(s: string): string {
 export function scoreOf(format: string, result: string): { v: number; higher: boolean } | null {
   const r = result.trim();
   if (!r) return null;
+  const cap = r.match(/^CAP\s*(\d+)/i);
+  if (cap) return { v: 1e7 - Number(cap[1]), higher: false }; // 타임캡: 끝낸 기록보다 항상 느림
   if (format === 'AMRAP') {
     const m = r.match(/^(\d+)\s*(?:\+\s*(\d+))?$/);
     if (!m) return null;
     return { v: Number(m[1]) * 10000 + Number(m[2] || 0), higher: true };
   }
-  if (format === 'EMOM') {
+  if (format === 'EMOM' || format === 'Tabata') {
     const m = r.match(/^(\d+)/);
     return m ? { v: Number(m[1]), higher: true } : null;
   }
@@ -63,14 +65,35 @@ export function isBetter(format: string, a: string, b: string): boolean {
 }
 
 export function sameWod(a: Workout, b: Workout): boolean {
-  return a.format === b.format && (a.sets || 1) === (b.sets || 1) && a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+  return a.format === b.format && (a.sets || 1) === (b.sets || 1) && (a.rm || 0) === (b.rm || 0) && (a.team || 1) === (b.team || 1) && a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+}
+
+function fmtSec(s: number): string {
+  s = Math.round(Math.abs(s));
+  return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60 ? (s % 60) + '초' : ''}`.trim() : `${s}초`;
+}
+
+// 지난 기록과 비교 문구. good: 좋아졌는지
+export function compareText(format: string, now: string, prev: string): { text: string; good: boolean } | null {
+  const A = scoreOf(format, now), B = scoreOf(format, prev);
+  if (!A || !B || A.higher !== B.higher) return null;
+  if (A.v === B.v) return { text: '지난번과 똑같아요', good: true };
+  const good = A.higher ? A.v > B.v : A.v < B.v;
+  if (!A.higher && A.v < 1e6 && B.v < 1e6) return { text: `지난번보다 ${fmtSec(A.v - B.v)} ${good ? '빨라요' : '느려요'}`, good };
+  if (format === 'AMRAP') {
+    const dr = Math.floor(A.v / 10000) - Math.floor(B.v / 10000), dp = (A.v % 10000) - (B.v % 10000);
+    const parts = [dr ? `${Math.abs(dr)}라운드` : '', !dr && dp ? `${Math.abs(dp)}개` : ''].filter(Boolean).join(' ');
+    return { text: `지난번보다 ${parts || '조금'} ${good ? '더 했어요' : '덜 했어요'}`, good };
+  }
+  if (A.higher) return { text: `지난번보다 ${Math.round(Math.abs(A.v - B.v) * 10) / 10}${format === '근력' ? 'lb' : ''} ${good ? '더' : '덜'}`, good };
+  return { text: good ? '지난번보다 좋아졌어요' : '지난번보다 아쉬워요', good };
 }
 
 export function resultLabel(format: string): string {
-  return format === 'AMRAP' ? '라운드 + 횟수' : format === 'EMOM' ? '완료 라운드' : format === '근력' ? '최고 무게 (lb)' : '기록 시간';
+  return format === 'AMRAP' ? '라운드 + 횟수' : format === 'EMOM' ? '완료 라운드' : format === 'Tabata' ? '가장 적게 한 라운드 개수' : format === '근력' ? '최고 무게 (lb)' : '기록 시간';
 }
 export function resultPlaceholder(format: string): string {
-  return format === 'AMRAP' ? '예: 12+8' : format === 'EMOM' ? '예: 10' : format === '근력' ? '예: 225' : '예: 6:42';
+  return format === 'AMRAP' ? '예: 12+8' : format === 'EMOM' ? '예: 10' : format === 'Tabata' ? '예: 14' : format === '근력' ? '예: 225' : '예: 6:42';
 }
 export function displayResult(format: string, result: string): string {
   if (format === '근력' && /^[\d.]+$/.test(result.trim())) return result.trim() + 'lb';

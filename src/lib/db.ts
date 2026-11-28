@@ -30,6 +30,12 @@ export interface Workout {
   name: string;
   result: string;
   sets?: number; // 크로스핏 세트(라운드) 수
+  capMin?: number; // For Time 타임캡 / AMRAP 시간(분)
+  every?: number; // EMOM 간격(분)
+  capped?: boolean; // 타임캡에 걸림 → result는 한 개수
+  team?: number; // 1=개인, 2=2인 팀
+  rm?: number; // 근력: 1RM/3RM/5RM
+  splits?: { label: string; sec: number }[]; // 하이록스 구간 기록
   durationMin?: number;
   rx: boolean;
   moves: Move[];
