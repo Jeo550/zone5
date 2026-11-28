@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
+import { useMemo } from 'react';
+import { levels } from '../lib/level';
+import { LevelCard } from '../Level';
+import { MissionList } from './Titles';
 import { BENCHMARKS } from '../lib/benchmarks';
 import { displayResult, isBetter, labelDate } from '../lib/util';
 import { TrendChart } from '../Chart';
@@ -11,6 +15,7 @@ const bestOf = (ws: Workout[]) => ws.reduce<Workout | undefined>((b, w) => (w.re
 export function CrossFit() {
   const { profile } = useSession();
   const all = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
+  const lv = useMemo(() => levels(all, profile), [all, profile]);
   const cf = all.filter((w) => w.sport === 'crossfit');
   const [open, setOpen] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -34,6 +39,8 @@ export function CrossFit() {
         <h1 className="display" style={{ fontSize: 40, margin: 0 }}>CROSSFIT</h1>
         <span className="small muted">{cf.length}회 기록</span>
       </div>
+      <LevelCard s={lv.sports.find((x) => x.id === 'crossfit')!} />
+      <MissionList p="week" ws={all} sport="crossfit" />
       <div className="grid2">
         <a href="#/record?s=crossfit" className="btn btn-primary">+ 기록하기</a>
         <a href="#/timer" className="btn">⏱ 타이머</a>

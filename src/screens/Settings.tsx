@@ -4,7 +4,7 @@ import { useLive, useSession } from '../App';
 import { today } from '../lib/util';
 import { AthleteCard } from './Athlete';
 import { TitleBadge } from './Titles';
-import { TITLES, earnedTitles, missionsFor, periodKey, titleById } from '../lib/titles';
+import { SPORTS, TITLES, earnedTitles, missionsFor, periodKey, titleById } from '../lib/titles';
 import { useMemo } from 'react';
 import { validYear } from './Profile';
 import { driveBackup, driveRestore, getToken, googleReady, lastGoogleBackup, linkProfile, maskEmail, signOutGoogle } from '../lib/google';
@@ -32,7 +32,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
   const profiles = useLive(() => db.profiles.toArray(), [], [] as Profile[]);
   const allWs = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
   const count = allWs.length;
-  const tCount = useMemo(() => ({ got: earnedTitles(allWs, profile).earned.size, week: missionsFor('week', periodKey('week', today()), allWs).filter((m) => m.done).length }), [allWs, profile]);
+  const tCount = useMemo(() => ({ got: earnedTitles(allWs, profile).earned.size, week: SPORTS.reduce((a, sp) => a + missionsFor('week', periodKey('week', today()), allWs, sp.id).filter((m) => m.done).length, 0) }), [allWs, profile]);
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(profile.name);
   const [box, setBox] = useState(profile.box);
@@ -113,7 +113,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
       )}
 
       <a href="#/titles" className="card between" style={{ textDecoration: 'none', border: '1px solid var(--line2)' }}>
-        <span className="col" style={{ gap: 2 }}><span style={{ fontWeight: 700 }}>수식어·미션</span><span className="small muted">수식어 {tCount.got}/{TITLES.length}개 · 이번 주 미션 {tCount.week}/3</span></span>
+        <span className="col" style={{ gap: 2 }}><span style={{ fontWeight: 700 }}>수식어·미션</span><span className="small muted">수식어 {tCount.got}/{TITLES.length}개 · 이번 주 미션 {tCount.week}/{SPORTS.length * 3}</span></span>
         <span className="muted">›</span>
       </a>
 

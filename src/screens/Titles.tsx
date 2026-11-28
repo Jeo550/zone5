@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession } from '../App';
-import { CATS, TIER_NAME, TITLES, earnedTitles, missionsFor, periodKey, periodRange, type Cat, type Mission, type Period, type Tier, type Title } from '../lib/titles';
+import { CATS, SPORTS, TIER_NAME, TITLES, earnedTitles, missionsFor, periodKey, periodRange, type Cat, type Mission, type Period, type SportId, type Tier, type Title } from '../lib/titles';
+import { levels } from '../lib/level';
+import { LevelCard } from '../Level';
 import { today } from '../lib/util';
 
 const SEEN = (pid: number) => 'zone5-titles-seen-' + pid;
@@ -20,24 +22,25 @@ export function TitleBadge({ t, size = 'm' }: { t: Title; size?: 's' | 'm' }) {
   return <span style={{ ...st[t.tier], borderRadius: 999, padding: size === 's' ? '1px 8px' : '3px 10px', fontSize: size === 's' ? 11 : 13, fontWeight: 800, whiteSpace: 'nowrap', display: 'inline-block' }}>{t.name}</span>;
 }
 
-const PERIOD_NAME: Record<Period, string> = { week: '이번 주 미션', month: '이번 달 미션', season: '이번 시즌 미션' };
+const PERIOD_NAME: Record<Period, string> = { week: '이번 주', month: '이번 달', season: '이번 시즌' };
 
-function MissionList({ p, ws }: { p: Period; ws: Workout[] }) {
+export function MissionList({ p, ws, sport }: { p: Period; ws: Workout[]; sport: SportId }) {
   const key = periodKey(p, today());
-  const ms = missionsFor(p, key, ws);
+  const ms = missionsFor(p, key, ws, sport);
+  const ko = SPORTS.find((x) => x.id === sport)!.ko;
   const [, end] = periodRange(p, key);
   const left = Math.max(0, Math.round((new Date(end + 'T23:59:59').getTime() - Date.now()) / 86400000));
   const done = ms.filter((m) => m.done).length;
   return (
     <div className="card col" style={{ gap: 10 }}>
-      <div className="between"><h2 className="h2">{PERIOD_NAME[p]}</h2><span className="small muted">{done}/{ms.length} · {left}일 남음</span></div>
+      <div className="between"><h2 className="h2">{PERIOD_NAME[p]} {ko} 미션</h2><span className="small muted">{done}/{ms.length} · {left}일 남음</span></div>
       {ms.map((m: Mission) => (
         <div key={m.id} className="col" style={{ gap: 4 }}>
           <div className="between"><span className="small" style={{ fontWeight: 700, textDecoration: m.done ? 'line-through' : 'none', color: m.done ? 'var(--muted)' : 'var(--text)' }}>{m.done ? '✓ ' : ''}{m.text}</span><span className="num small muted">{m.cur}/{m.goal}</span></div>
           <span style={{ height: 4, background: 'var(--line)', borderRadius: 2, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: (m.cur / m.goal) * 100 + '%', background: m.done ? 'var(--text2)' : 'var(--accent-line)' }} /></span>
         </div>
       ))}
-      {done === ms.length && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>모두 클리어! 미션 수식어 진행도가 올라갔어요.</span>}
+      {done === ms.length && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>모두 클리어! 보너스 XP를 받았어요.</span>}
     </div>
   );
 }
@@ -47,6 +50,8 @@ export function Titles() {
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
   const { s, earned } = useMemo(() => earnedTitles(ws, profile), [ws, profile]);
   const [tab, setTab] = useState<'mission' | 'title'>('mission');
+  const [sport, setSport] = useState<SportId>(() => (ws.some((w) => w.sport === 'hyrox') && !ws.some((w) => w.sport === 'crossfit') ? 'hyrox' : 'crossfit'));
+  const lv = useMemo(() => levels(ws, profile), [ws, profile]);
   const [cat, setCat] = useState<Cat | '보유'>('보유');
   const [open, setOpen] = useState<string | null>(null);
   const [seen] = useState(() => seenTitles(profile.id!) || new Set<string>());
@@ -65,10 +70,12 @@ export function Titles() {
 
       {tab === 'mission' ? (
         <>
-          <MissionList p="week" ws={ws} />
-          <MissionList p="month" ws={ws} />
-          <MissionList p="season" ws={ws} />
-          <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>미션은 매주 월요일, 매달 1일, 분기마다 새로 바뀌어요. 다 깬 주·달·시즌이 쌓이면 미션 수식어를 얻어요. 지금까지 다 깬 주 {s.missionWeeks}번, 달 {s.missionMonths}번, 시즌 {s.missionSeasons}번.</p>
+          <div className="seg" role="group" aria-label="종목">{SPORTS.map((x) => <button key={x.id} type="button" aria-pressed={sport === x.id} onClick={() => setSport(x.id)}>{x.ko} LV.{lv.sports.find((y) => y.id === x.id)!.level}</button>)}</div>
+          <LevelCard s={lv.sports.find((x) => x.id === sport)!} />
+          <MissionList p="week" ws={ws} sport={sport} />
+          <MissionList p="month" ws={ws} sport={sport} />
+          <MissionList p="season" ws={ws} sport={sport} />
+          <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>미션은 종목마다 매주 월요일, 매달 1일, 분기마다 새로 바뀌어요. 미션을 깨면 그 종목 XP가 쌓여 레벨이 올라요. 지금까지 다 깬 주 {s.missionWeeks}번, 달 {s.missionMonths}번, 시즌 {s.missionSeasons}번.</p>
         </>
       ) : (
         <>

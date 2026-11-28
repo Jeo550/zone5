@@ -1,5 +1,6 @@
 import { titleById } from '../lib/titles';
-import { useEffect, useRef, useState } from 'react';
+import { levels } from '../lib/level';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
 import { displayResult, labelDate, moveText, musclesOf, streak } from '../lib/util';
@@ -10,10 +11,10 @@ const BURGUNDY = '#7A1F2B';
 const hasHangul = (s: string) => /[가-힣ㄱ-ㅎ]/.test(s);
 const fontFor = (s: string, px: number) => (hasHangul(s) ? `900 ${px}px "Noto Sans KR"` : `400 ${px}px Anton, "Noto Sans KR"`);
 
-type Opt = 'pr' | 'title' | 'moves' | 'muscles' | 'streak' | 'date' | 'logo';
+type Opt = 'pr' | 'level' | 'title' | 'moves' | 'muscles' | 'streak' | 'date' | 'logo';
 const OPTS: { k: Opt; label: string }[] = [
   { k: 'pr', label: 'PR 표시' }, { k: 'moves', label: '동작·무게' }, { k: 'muscles', label: '쓴 근육' },
-  { k: 'title', label: '내 수식어' }, { k: 'streak', label: '연속 기록' }, { k: 'date', label: '날짜' }, { k: 'logo', label: 'ZONE5 로고' }
+  { k: 'level', label: '레벨' }, { k: 'title', label: '내 수식어' }, { k: 'streak', label: '연속 기록' }, { k: 'date', label: '날짜' }, { k: 'logo', label: 'ZONE5 로고' }
 ];
 
 function fit(ctx: CanvasRenderingContext2D, text: string, max: number, start: number, min: number): number {
@@ -22,7 +23,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number, start: nu
   return px;
 }
 
-async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement | null, o: Record<Opt, boolean>, st: number, tpl: Tpl, title = '') {
+async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement | null, o: Record<Opt, boolean>, st: number, tpl: Tpl, title = '', level = '') {
   const txt = [w.name, w.format, w.result, w.date, 'ZONE5PR', '연속일 · lb', ...w.moves.map(moveText), musclesOf(w).join('')].join('').toUpperCase();
   await Promise.all(['400 100px Anton', '900 100px "Noto Sans KR"', '400 40px "Noto Sans KR"', '700 40px "Space Grotesk"'].map((f) => document.fonts.load(f, txt).catch(() => null)));
   const ctx = canvas.getContext('2d')!;
@@ -63,6 +64,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement
   }
 
   const extras: string[] = [];
+  if (o.level && level) extras.push(level);
   if (o.title && title) extras.push(title);
   if (o.moves && w.sport === 'crossfit' && w.sets && w.sets > 1) extras.push(`${w.sets} ${w.format === '근력' ? 'SETS' : 'ROUNDS'}`);
   if (o.moves && w.moves.length) extras.push(...w.moves.slice(0, 5).map(moveText));
@@ -152,7 +154,7 @@ export function Share({ id }: { id: number }) {
   const { profile, toast } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], null as Workout[] | null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, title: false, moves: false, muscles: false, streak: false, date: false, logo: true });
+  const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, level: false, title: false, moves: false, muscles: false, streak: false, date: false, logo: true });
   const [tpl, setTplState] = useState<Tpl>(() => { try { const v = localStorage.getItem(TPL_KEY) as Tpl; return TPLS.some((t) => t.k === v) ? v : 'bottom'; } catch { return 'bottom'; } });
   const setTpl = (t: Tpl) => { setTplState(t); try { localStorage.setItem(TPL_KEY, t); } catch { /* ignore */ } };
   const [preview, setPreview] = useState('');
@@ -162,14 +164,15 @@ export function Share({ id }: { id: number }) {
   const sorted = ws ? [...ws].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)) : [];
   const w = sorted.find((x) => x.id === id) || sorted[0];
   const st = ws ? streak(ws) : 0;
+  const lvText = useMemo(() => { if (!ws || !w) return ''; const l = levels(ws, profile).sports.find((x) => x.id === w.sport); return l ? `${w.sport === 'crossfit' ? 'CROSSFIT' : 'HYROX'} LV.${l.level}` : ''; }, [ws, w, profile]);
 
   useEffect(() => {
     if (!w || !canvasRef.current) return;
     let alive = true;
-    draw(canvasRef.current, w, img, o, st, tpl, titleById(profile.title)?.name).then(() => { if (alive) setPreview(canvasRef.current!.toDataURL('image/jpeg', 0.8)); });
+    draw(canvasRef.current, w, img, o, st, tpl, titleById(profile.title)?.name, lvText).then(() => { if (alive) setPreview(canvasRef.current!.toDataURL('image/jpeg', 0.8)); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w?.id, w?.result, img, o, st, tpl, profile.title]);
+  }, [w?.id, w?.result, img, o, st, tpl, profile.title, lvText]);
 
   const onPhoto = (f: File) => {
     const url = URL.createObjectURL(f);
