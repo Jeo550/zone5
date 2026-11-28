@@ -21,7 +21,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number, start: nu
   return px;
 }
 
-async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement | null, o: Record<Opt, boolean>, st: number) {
+async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement | null, o: Record<Opt, boolean>, st: number, tpl: Tpl) {
   const txt = [w.name, w.format, w.result, w.date, 'ZONE5PR', '연속일 · lb', ...w.moves.map(moveText), musclesOf(w).join('')].join('').toUpperCase();
   await Promise.all(['400 100px Anton', '900 100px "Noto Sans KR"', '400 40px "Noto Sans KR"', '700 40px "Space Grotesk"'].map((f) => document.fonts.load(f, txt).catch(() => null)));
   const ctx = canvas.getContext('2d')!;
@@ -61,39 +61,98 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement
     ctx.fillText(w.date.replace(/-/g, '.'), W - X, 146); ctx.textAlign = 'left';
   }
 
-  let y = H - 150;
   const extras: string[] = [];
+  if (o.moves && w.sport === 'crossfit' && w.sets && w.sets > 1) extras.push(`${w.sets} ${w.format === '근력' ? 'SETS' : 'ROUNDS'}`);
   if (o.moves && w.moves.length) extras.push(...w.moves.slice(0, 5).map(moveText));
   if (o.muscles) { const ms = musclesOf(w); if (ms.length) extras.push(ms.join(' · ')); }
   if (o.streak && st > 1) extras.push(`${st}일 연속`);
-  ctx.font = '400 38px "Noto Sans KR"';
-  for (let i = extras.length - 1; i >= 0; i--) { ctx.globalAlpha = 0.85; ctx.fillText(extras[i], X, y); y -= 58; }
-  ctx.globalAlpha = 1;
-  if (extras.length) y -= 30;
-
   const res = displayResult(w.format, w.result) || w.format.toUpperCase();
+  const nm = (w.name || w.format).toUpperCase();
+  const showPR = o.pr && w.pr;
+
+  const pr = (x: number, y: number, align: 'left' | 'center' | 'right', bg = BURGUNDY, fg = WHITE) => {
+    ctx.font = '400 44px Anton';
+    const tw = ctx.measureText('PR').width + 44;
+    const left = align === 'left' ? x : align === 'center' ? x - tw / 2 : x - tw;
+    ctx.fillStyle = bg; ctx.fillRect(left, y - 58, tw, 70);
+    ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText('PR', left + 22, y - 6);
+    ctx.fillStyle = WHITE;
+  };
+  const lines = (list: string[], x: number, yBottom: number, align: CanvasTextAlign) => {
+    ctx.font = '400 38px "Noto Sans KR"'; ctx.textAlign = align; ctx.globalAlpha = 0.85;
+    let y = yBottom;
+    for (let i = list.length - 1; i >= 0; i--) { ctx.fillText(list[i], x, y); y -= 58; }
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    return y + 58;
+  };
+
+  if (tpl === 'center') {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = WHITE;
+    const cx = W / 2;
+    const rpx = fit(ctx, res, maxW, 340, 120);
+    const npx = fit(ctx, nm, maxW, 110, 56);
+    const ry = H * 0.5 + rpx * 0.38;
+    ctx.textAlign = 'center';
+    ctx.font = fontFor(res, rpx); ctx.fillText(res, cx, ry);
+    const lineY = ry - rpx * 0.95 - 26;
+    ctx.fillStyle = BURGUNDY; ctx.fillRect(cx - 60, lineY, 120, 8); ctx.fillStyle = WHITE;
+    ctx.font = fontFor(nm, npx); ctx.fillText(nm, cx, lineY - 34);
+    ctx.textAlign = 'left';
+    if (showPR) pr(cx, lineY - 34 - npx - 30, 'center');
+    lines(extras, cx, H - 150, 'center');
+    return;
+  }
+  if (tpl === 'split') {
+    const npx = fit(ctx, nm, maxW, 170, 70);
+    let y = 260 + npx;
+    ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
+    y += 26; ctx.fillStyle = BURGUNDY; ctx.fillRect(X, y, 140, 8); ctx.fillStyle = WHITE;
+    if (extras.length) lines(extras, X, y + 40 + 58 * extras.length, 'left');
+    const rpx = fit(ctx, res, maxW, 360, 120);
+    ctx.textAlign = 'right'; ctx.font = fontFor(res, rpx); ctx.fillText(res, W - X + 6, H - 150); ctx.textAlign = 'left';
+    if (showPR) pr(W - X, H - 150 - rpx * 0.95 - 20, 'right');
+    return;
+  }
+  if (tpl === 'band') {
+    const rpx = fit(ctx, res, maxW, 240, 100);
+    const npx = fit(ctx, nm, maxW, 90, 50);
+    const bandH = 90 + npx + 24 + rpx * 0.95 + (extras.length ? 30 + extras.length * 58 : 0) + 110;
+    const top = H - bandH;
+    ctx.fillStyle = BURGUNDY; ctx.fillRect(0, top, W, bandH); ctx.fillStyle = WHITE;
+    let y = top + 90 + npx * 0.8;
+    ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
+    y += 24 + rpx * 0.95;
+    ctx.font = fontFor(res, rpx); ctx.fillText(res, X - 4, y);
+    if (extras.length) lines(extras, X, y + 30 + extras.length * 58, 'left');
+    if (showPR) pr(X, top - 30, 'left', WHITE, BURGUNDY);
+    return;
+  }
+
+  // bottom (기본)
+  let y = lines(extras, X, H - 150, 'left') - 58;
+  if (extras.length) y -= 30; else y = H - 150;
   const rpx = fit(ctx, res, maxW, 320, 120);
   ctx.font = fontFor(res, rpx); ctx.fillText(res, X - 6, y);
   y -= rpx * 0.95;
-
-  const nm = (w.name || w.format).toUpperCase();
   const npx = fit(ctx, nm, maxW, 130, 60);
   ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
   y -= npx + 20;
-
-  if (o.pr && w.pr) {
-    ctx.font = '400 44px Anton';
-    const tw = ctx.measureText('PR').width + 44;
-    ctx.fillStyle = BURGUNDY; ctx.fillRect(X, y - 58, tw, 70);
-    ctx.fillStyle = WHITE; ctx.fillText('PR', X + 22, y - 6);
-  }
+  if (showPR) pr(X, y, 'left');
 }
+
+type Tpl = 'bottom' | 'center' | 'split' | 'band';
+const TPLS: { k: Tpl; label: string }[] = [
+  { k: 'bottom', label: '기본' }, { k: 'center', label: '센터' }, { k: 'split', label: '스플릿' }, { k: 'band', label: '밴드' }
+];
+const TPL_KEY = 'zone5-share-tpl';
 
 export function Share({ id }: { id: number }) {
   const { profile, toast } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], null as Workout[] | null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, moves: false, muscles: false, streak: false, date: false, logo: true });
+  const [tpl, setTplState] = useState<Tpl>(() => { try { const v = localStorage.getItem(TPL_KEY) as Tpl; return TPLS.some((t) => t.k === v) ? v : 'bottom'; } catch { return 'bottom'; } });
+  const setTpl = (t: Tpl) => { setTplState(t); try { localStorage.setItem(TPL_KEY, t); } catch { /* ignore */ } };
   const [preview, setPreview] = useState('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -105,10 +164,10 @@ export function Share({ id }: { id: number }) {
   useEffect(() => {
     if (!w || !canvasRef.current) return;
     let alive = true;
-    draw(canvasRef.current, w, img, o, st).then(() => { if (alive) setPreview(canvasRef.current!.toDataURL('image/jpeg', 0.8)); });
+    draw(canvasRef.current, w, img, o, st, tpl).then(() => { if (alive) setPreview(canvasRef.current!.toDataURL('image/jpeg', 0.8)); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w?.id, w?.result, img, o, st]);
+  }, [w?.id, w?.result, img, o, st, tpl]);
 
   const onPhoto = (f: File) => {
     const url = URL.createObjectURL(f);
@@ -155,6 +214,9 @@ export function Share({ id }: { id: number }) {
         <button type="button" className="btn" disabled={!img} onClick={() => setImg(null)}>사진 빼기</button>
       </div>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ''; }} />
+      <div className="seg" role="group" aria-label="템플릿">
+        {TPLS.map((t) => <button key={t.k} type="button" aria-pressed={tpl === t.k} onClick={() => setTpl(t.k)}>{t.label}</button>)}
+      </div>
       <section className="col" style={{ gap: 8 }}>
         <span className="small muted">기본은 WOD와 기록만. 더 넣고 싶은 것만 골라요.</span>
         <div className="chips">{OPTS.filter((x) => x.k !== 'pr' || w.pr).map((x) => <button key={x.k} type="button" className="chip" aria-pressed={o[x.k]} onClick={() => setO({ ...o, [x.k]: !o[x.k] })}>{x.label}</button>)}</div>

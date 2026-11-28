@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { InstallCard } from '../Install';
 import { useLive, useSession, go } from '../App';
 import { lastBackup, runBackup } from './Settings';
-import { feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
+import { setsLabel, feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
 
 export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void }) {
   return (
@@ -11,7 +11,7 @@ export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void })
       <span className="num muted" style={{ width: 40, fontSize: 13 }}>{relDay(w.date)}</span>
       <span className="col" style={{ flex: 1, gap: 0, minWidth: 0 }}>
         <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.name || w.format}</span>
-        <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{w.rx ? ' · RX' : ''}</span>
+        <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · RX' : ''}</span>
       </span>
       {w.pr && <span className="pr">PR</span>}
       <span className="num" style={{ fontSize: 17 }}>{displayResult(w.format, w.result) || '-'}</span>

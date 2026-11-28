@@ -63,7 +63,7 @@ export function isBetter(format: string, a: string, b: string): boolean {
 }
 
 export function sameWod(a: Workout, b: Workout): boolean {
-  return a.format === b.format && a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+  return a.format === b.format && (a.sets || 1) === (b.sets || 1) && a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
 }
 
 export function resultLabel(format: string): string {
@@ -75,6 +75,10 @@ export function resultPlaceholder(format: string): string {
 export function displayResult(format: string, result: string): string {
   if (format === '근력' && /^[\d.]+$/.test(result.trim())) return result.trim() + 'lb';
   return result;
+}
+
+export function setsLabel(w: { sport: string; sets?: number }): string {
+  return w.sport === 'crossfit' && w.sets && w.sets > 1 ? ` · ${w.sets}세트` : '';
 }
 
 export function musclesOf(w: Workout): Muscle[] {
