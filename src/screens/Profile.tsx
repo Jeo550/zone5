@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { InstallCard } from '../Install';
 import { db, hashPin, importBackup, type Profile } from '../lib/db';
 
 function Logo({ size }: { size: number }) {
@@ -71,6 +72,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
   return (
     <form className="screen" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 48px)', paddingBottom: 40 }} onSubmit={(e) => { e.preventDefault(); if (lock) setStep('pin'); else save(); }}>
       <Logo size={64} />
+      <InstallCard />
       <div className="col" style={{ gap: 4 }}>
         <h1 className="h1" style={{ fontSize: 22 }}>프로필 만들기</h1>
         <p className="small muted" style={{ margin: 0 }}>가입 없이 이 폰 안에만 저장돼요.</p>
