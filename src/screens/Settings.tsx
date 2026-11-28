@@ -1,0 +1,112 @@
+import { useRef, useState } from 'react';
+import { db, exportBackup, importBackup, hashPin, type Profile } from '../lib/db';
+import { useLive, useSession } from '../App';
+import { today } from '../lib/util';
+
+export const BACKUP_KEY = 'zone5-last-backup';
+export function lastBackup(): number { try { return Number(localStorage.getItem(BACKUP_KEY)) || 0; } catch { return 0; } }
+
+export async function runBackup(): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const blob = await exportBackup();
+  const file = new File([blob], `zone5-backup-${today()}.json`, { type: 'application/json' });
+  let how: 'shared' | 'downloaded' | 'cancelled' = 'downloaded';
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'ZONE5 백업' }); how = 'shared'; } catch { return 'cancelled'; }
+  } else {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch { /* ignore */ }
+  return how;
+}
+
+export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void; onSwitch: (id: number) => void }) {
+  const { profile, toast } = useSession();
+  const profiles = useLive(() => db.profiles.toArray(), [], [] as Profile[]);
+  const count = useLive(() => db.workouts.where('profileId').equals(profile.id!).count(), [profile.id], 0);
+  const [edit, setEdit] = useState(false);
+  const [name, setName] = useState(profile.name);
+  const [box, setBox] = useState(profile.box);
+  const [gender, setGender] = useState(profile.gender);
+  const [weight, setWeight] = useState(profile.weight ? String(profile.weight) : '');
+  const [newPin, setNewPin] = useState('');
+  const [, force] = useState(0);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const lb = lastBackup();
+
+  const saveProfile = async () => {
+    const patch: Partial<Profile> = { name: name.trim() || profile.name, box: box.trim(), gender, weight: Number(weight) || undefined };
+    if (/^\d{4}$/.test(newPin)) patch.pinHash = await hashPin(newPin);
+    await db.profiles.update(profile.id!, patch);
+    setEdit(false); setNewPin(''); toast('저장했어요');
+  };
+  const removePin = async () => { await db.profiles.update(profile.id!, { pinHash: undefined }); toast('PIN 잠금을 껐어요'); };
+
+  const backup = async () => {
+    const r = await runBackup();
+    if (r !== 'cancelled') { toast(r === 'shared' ? '백업했어요. iCloud나 구글 드라이브에 저장하세요' : '백업 파일을 저장했어요'); force((x) => x + 1); }
+  };
+  const restore = async (f: File) => {
+    if (!confirm('백업 파일로 바꾸면 지금 폰에 있는 기록이 지워져요. 계속할까요?')) return;
+    try { const r = await importBackup(await f.text()); toast(`기록 ${r.workouts}개를 불러왔어요`); setTimeout(() => location.reload(), 800); }
+    catch (e) { toast((e as Error).message); }
+  };
+  const deleteProfile = async () => {
+    if (!confirm(`${profile.name} 프로필과 기록 ${count}개를 모두 지울까요? 되돌릴 수 없어요.`)) return;
+    await db.transaction('rw', db.profiles, db.workouts, async () => {
+      await db.workouts.where('profileId').equals(profile.id!).delete();
+      await db.profiles.delete(profile.id!);
+    });
+    const other = profiles.find((p) => p.id !== profile.id);
+    if (other) onSwitch(other.id!); else location.reload();
+  };
+
+  return (
+    <main className="screen">
+      <h1 className="h1">내 정보</h1>
+      <div className="card row" style={{ gap: 14 }}>
+        <span style={{ width: 52, height: 52, borderRadius: '50%', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{profile.name.slice(0, 1).toUpperCase()}</span>
+        <span className="col" style={{ gap: 0, flex: 1 }}>
+          <span style={{ fontWeight: 900, fontSize: 18 }}>{profile.name}</span>
+          <span className="small muted">{[profile.box, profile.gender === 'm' ? '남' : '여', profile.weight ? profile.weight + 'kg' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
+        </span>
+        <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setEdit(!edit)}>{edit ? '닫기' : '수정'}</button>
+      </div>
+
+      {edit && (
+        <div className="card col" style={{ gap: 12 }}>
+          <label className="label">닉네임<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="label">소속 박스<input value={box} onChange={(e) => setBox(e.target.value)} /></label>
+          <div className="grid2">
+            <div className="label">성별<div className="seg" role="group" aria-label="성별"><button type="button" aria-pressed={gender === 'm'} onClick={() => setGender('m')}>남</button><button type="button" aria-pressed={gender === 'f'} onClick={() => setGender('f')}>여</button></div></div>
+            <label className="label">체중 kg<input className="num" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
+          </div>
+          <label className="label">{profile.pinHash ? '새 PIN (바꿀 때만)' : 'PIN 4자리 설정'}<input className="num" inputMode="numeric" maxLength={4} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="••••" /></label>
+          <button type="button" className="btn btn-light" onClick={saveProfile}>저장</button>
+          {profile.pinHash && <button type="button" className="btn btn-ghost" onClick={removePin}>PIN 잠금 끄기</button>}
+        </div>
+      )}
+
+      <section className="col" style={{ gap: 8 }}>
+        <h2 className="h2">백업</h2>
+        <p className="small muted" style={{ margin: 0 }}>기록은 이 폰에만 있어요. 폰을 바꾸거나 앱을 지우기 전에 백업 파일을 iCloud나 구글 드라이브에 저장해 두세요.</p>
+        <div className="card-accent small">마지막 백업: {lb ? new Date(lb).toLocaleDateString('ko-KR') : '아직 안 함'}</div>
+        <button type="button" className="btn btn-primary" onClick={backup}>지금 백업하기</button>
+        <button type="button" className="btn" onClick={() => fileRef.current?.click()}>백업 파일 불러오기</button>
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) restore(f); e.target.value = ''; }} />
+      </section>
+
+      <section className="col" style={{ gap: 0 }}>
+        <h2 className="h2" style={{ marginBottom: 4 }}>프로필</h2>
+        {profiles.filter((p) => p.id !== profile.id).map((p) => (
+          <button key={p.id} type="button" className="toggle-row" onClick={() => onSwitch(p.id!)}><span>{p.name}</span><span className="small muted">바꾸기 ›</span></button>
+        ))}
+        <button type="button" className="toggle-row" onClick={onNewProfile}><span>+ 새 프로필 만들기</span><span className="small muted">›</span></button>
+        <button type="button" className="toggle-row" style={{ color: 'var(--accent-text)' }} onClick={deleteProfile}><span>이 프로필 지우기</span><span /></button>
+      </section>
+      <p className="small muted" style={{ textAlign: 'center', margin: 0 }}>ZONE5 · 서버 없이 이 폰에만 저장돼요</p>
+    </main>
+  );
+}
+

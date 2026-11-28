@@ -1,0 +1,142 @@
+import type { Workout } from './db';
+import { findMove, type Muscle } from './movements';
+
+export const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+
+export function ymd(d: Date): string {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+export function parseYmd(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+export function addDays(s: string, n: number): string {
+  const d = parseYmd(s);
+  d.setDate(d.getDate() + n);
+  return ymd(d);
+}
+export function today(): string {
+  return ymd(new Date());
+}
+export function labelDate(s: string): string {
+  const d = parseYmd(s);
+  return d.getMonth() + 1 + '월 ' + d.getDate() + '일 ' + DOW[d.getDay()] + '요일';
+}
+export function relDay(s: string): string {
+  const t = today();
+  if (s === t) return '오늘';
+  if (s === addDays(t, -1)) return '어제';
+  const d = parseYmd(s);
+  const diff = (parseYmd(t).getTime() - d.getTime()) / 86400000;
+  if (diff < 7) return DOW[d.getDay()];
+  return d.getMonth() + 1 + '.' + d.getDate();
+}
+
+// 결과 문자열 → 비교용 숫자. higher=true면 클수록 좋음
+export function scoreOf(format: string, result: string): { v: number; higher: boolean } | null {
+  const r = result.trim();
+  if (!r) return null;
+  if (format === 'AMRAP') {
+    const m = r.match(/^(\d+)\s*(?:\+\s*(\d+))?$/);
+    if (!m) return null;
+    return { v: Number(m[1]) * 10000 + Number(m[2] || 0), higher: true };
+  }
+  if (format === 'EMOM') {
+    const m = r.match(/^(\d+)/);
+    return m ? { v: Number(m[1]), higher: true } : null;
+  }
+  if (format === '근력') {
+    const m = r.match(/([\d.]+)/);
+    return m ? { v: Number(m[1]), higher: true } : null;
+  }
+  // 시간: h:mm:ss, mm:ss, 또는 분 숫자
+  const parts = r.split(':').map((x) => Number(x));
+  if (parts.some((x) => Number.isNaN(x))) return null;
+  const sec = parts.reduce((acc, x) => acc * 60 + x, 0) * (parts.length === 1 ? 60 : 1);
+  return { v: sec, higher: false };
+}
+
+export function isBetter(format: string, a: string, b: string): boolean {
+  const A = scoreOf(format, a), B = scoreOf(format, b);
+  if (!A || !B) return false;
+  return A.higher ? A.v > B.v : A.v < B.v;
+}
+
+export function sameWod(a: Workout, b: Workout): boolean {
+  return a.format === b.format && a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+}
+
+export function resultLabel(format: string): string {
+  return format === 'AMRAP' ? '라운드 + 횟수' : format === 'EMOM' ? '완료 라운드' : format === '근력' ? '최고 무게 (lb)' : '기록 시간';
+}
+export function resultPlaceholder(format: string): string {
+  return format === 'AMRAP' ? '예: 12+8' : format === 'EMOM' ? '예: 10' : format === '근력' ? '예: 225' : '예: 6:42';
+}
+export function displayResult(format: string, result: string): string {
+  if (format === '근력' && /^[\d.]+$/.test(result.trim())) return result.trim() + 'lb';
+  return result;
+}
+
+export function musclesOf(w: Workout): Muscle[] {
+  const set: Muscle[] = [];
+  for (const mv of w.moves) {
+    const def = findMove(mv.key);
+    def?.muscles.forEach((m) => { if (!set.includes(m)) set.push(m); });
+  }
+  return set;
+}
+
+const LEGS: Muscle[] = ['대퇴사두', '둔근', '햄스트링'];
+
+export interface Feedback { tone: 'rest' | 'info'; title: string; body: string }
+
+export function feedbackFor(ws: Workout[]): Feedback[] {
+  const out: Feedback[] = [];
+  const t = today();
+  const dayHasLegs = (d: string) => ws.some((w) => w.date === d && musclesOf(w).some((m) => LEGS.includes(m)));
+  let legStreak = 0;
+  for (let i = 0; i < 7; i++) { if (dayHasLegs(addDays(t, -i))) legStreak++; else if (i > 0 || legStreak > 0) break; }
+  if (legStreak >= 3) out.push({ tone: 'rest', title: `하체를 ${legStreak}일 연속 썼어요.`, body: '오늘은 쉬거나 상체·코어 위주로 가볍게 하세요.' });
+  const trained = new Set(ws.map((w) => w.date));
+  let consecutive = 0;
+  for (let i = 0; i < 14; i++) { if (trained.has(addDays(t, -i))) consecutive++; else break; }
+  if (consecutive >= 6 && legStreak < 3) out.push({ tone: 'rest', title: `${consecutive}일 연속 운동했어요.`, body: '하루 쉬면 다음 운동이 더 좋아져요.' });
+  if (ws.length >= 5) {
+    const groups: { name: string; muscles: Muscle[] }[] = [
+      { name: '어깨', muscles: ['어깨'] }, { name: '등', muscles: ['광배', '승모근'] }, { name: '가슴', muscles: ['가슴'] },
+      { name: '하체', muscles: LEGS }, { name: '코어', muscles: ['코어'] }
+    ];
+    for (const g of groups) {
+      const last = ws.filter((w) => musclesOf(w).some((m) => g.muscles.includes(m))).map((w) => w.date).sort().pop();
+      const days = last ? Math.round((parseYmd(t).getTime() - parseYmd(last).getTime()) / 86400000) : 99;
+      if (days >= 10) { out.push({ tone: 'info', title: `${g.name}을(를) ${days >= 99 ? '한동안' : days + '일째'} 안 썼어요`, body: `${g.name}이 들어간 WOD를 넣어보세요.` }); break; }
+    }
+  }
+  return out;
+}
+
+export function streak(ws: Workout[]): number {
+  const days = new Set(ws.map((w) => w.date));
+  let d = today();
+  if (!days.has(d)) d = addDays(d, -1);
+  let n = 0;
+  while (days.has(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
+
+export function weekStart(s: string): string {
+  const d = parseYmd(s);
+  const back = (d.getDay() + 6) % 7; // 월요일 시작
+  return addDays(s, -back);
+}
+
+export function fmtMinutes(min: number): string {
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return h + ':' + String(m).padStart(2, '0');
+}
+
+export function moveText(mv: { name: string; kind: string; amount: string; kg?: string }): string {
+  const unit = mv.kind === 'd' ? 'm' : mv.kind === 'c' ? 'cal' : '';
+  const amt = /^\d+$/.test(mv.amount) ? mv.amount + unit : mv.amount;
+  return mv.name + (mv.kg ? ' ' + mv.kg + 'lb' : '') + (amt ? ' · ' + amt : '');
+}

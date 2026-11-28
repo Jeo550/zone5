@@ -1,0 +1,82 @@
+import Dexie, { type Table } from 'dexie';
+
+export type Sport = 'crossfit' | 'hyrox';
+export type Kind = 'w' | 'r' | 'd' | 'c'; // 횟수+무게, 횟수만, 거리(m), 칼로리
+
+export interface Profile {
+  id?: number;
+  name: string;
+  box: string;
+  gender: 'm' | 'f';
+  weight?: number;
+  pinHash?: string;
+  createdAt: number;
+}
+
+export interface Move {
+  key: string;
+  name: string;
+  kind: Kind;
+  amount: string;
+  kg?: string;
+}
+
+export interface Workout {
+  id?: number;
+  profileId: number;
+  date: string; // YYYY-MM-DD
+  sport: Sport;
+  format: string;
+  name: string;
+  result: string;
+  durationMin?: number;
+  rx: boolean;
+  moves: Move[];
+  tags: string[];
+  good: string;
+  bad: string;
+  next: string;
+  pr: boolean;
+  createdAt: number;
+}
+
+class Zone5DB extends Dexie {
+  profiles!: Table<Profile, number>;
+  workouts!: Table<Workout, number>;
+  constructor() {
+    super('zone5');
+    this.version(1).stores({
+      profiles: '++id, name',
+      workouts: '++id, profileId, date, sport, name, [profileId+date]'
+    });
+  }
+}
+
+export const db = new Zone5DB();
+
+export async function hashPin(pin: string): Promise<string> {
+  const data = new TextEncoder().encode('zone5:' + pin);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function exportBackup(): Promise<Blob> {
+  const profiles = await db.profiles.toArray();
+  const workouts = await db.workouts.toArray();
+  const payload = { app: 'zone5', version: 1, exportedAt: new Date().toISOString(), profiles, workouts };
+  return new Blob([JSON.stringify(payload)], { type: 'application/json' });
+}
+
+export async function importBackup(text: string): Promise<{ profiles: number; workouts: number }> {
+  const data = JSON.parse(text);
+  if (data.app !== 'zone5' || !Array.isArray(data.profiles) || !Array.isArray(data.workouts)) {
+    throw new Error('ZONE5 백업 파일이 아니에요.');
+  }
+  await db.transaction('rw', db.profiles, db.workouts, async () => {
+    await db.workouts.clear();
+    await db.profiles.clear();
+    await db.profiles.bulkAdd(data.profiles);
+    await db.workouts.bulkAdd(data.workouts);
+  });
+  return { profiles: data.profiles.length, workouts: data.workouts.length };
+}

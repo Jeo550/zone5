@@ -1,0 +1,88 @@
+import { db, type Workout } from '../lib/db';
+import { useState } from 'react';
+import { useLive, useSession, go } from '../App';
+import { lastBackup, runBackup } from './Settings';
+import { feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
+
+export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void }) {
+  return (
+    <button type="button" className="list-row" onClick={onClick} style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid var(--line)', padding: 0, textAlign: 'left' }}>
+      <span className="num muted" style={{ width: 40, fontSize: 13 }}>{relDay(w.date)}</span>
+      <span className="col" style={{ flex: 1, gap: 0, minWidth: 0 }}>
+        <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.name || w.format}</span>
+        <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{w.rx ? ' · RX' : ''}</span>
+      </span>
+      {w.pr && <span className="pr">PR</span>}
+      <span className="num" style={{ fontSize: 17 }}>{displayResult(w.format, w.result) || '-'}</span>
+    </button>
+  );
+}
+
+export function Home() {
+  const { profile, toast } = useSession();
+  const [lb, setLb] = useState(lastBackup);
+  const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
+  const sorted = [...ws].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+  const t = today();
+  const wk = weekStart(t);
+  const week = ws.filter((w) => w.date >= wk && w.date <= t);
+  const mins = week.reduce((s, w) => s + (w.durationMin || 0), 0);
+  const cf = week.filter((w) => w.sport === 'crossfit').length;
+  const hx = week.filter((w) => w.sport === 'hyrox').length;
+  const fb = feedbackFor(ws);
+  const st = streak(ws);
+  const lastOf = (s: 'crossfit' | 'hyrox') => sorted.find((w) => w.sport === s);
+  const lastCf = lastOf('crossfit'), lastHx = lastOf('hyrox');
+
+  return (
+    <main className="screen">
+      <div className="between">
+        <div className="col" style={{ gap: 2 }}>
+          <span className="small muted">{labelDate(t)}</span>
+          <h1 className="h1">{profile.name}</h1>
+        </div>
+        <p className="logo" style={{ margin: 0, fontSize: 26 }}>ZONE<b>5</b></p>
+      </div>
+
+      {ws.length >= 3 && Date.now() - lb > 7 * 86400000 && (
+        <div className="card between" style={{ border: '1px solid var(--line2)' }}>
+          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>이번 주 백업할 때예요</span><span className="small muted">iCloud나 구글 드라이브에 저장해 두세요</span></span>
+          <button type="button" className="btn btn-light" style={{ minHeight: 40 }} onClick={async () => { if ((await runBackup()) !== 'cancelled') { setLb(Date.now()); toast('백업했어요'); } }}>백업</button>
+        </div>
+      )}
+
+      {fb.map((f, i) => (
+        <div key={i} className={f.tone === 'rest' ? 'card-accent' : 'card'} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontWeight: 700, color: f.tone === 'rest' ? 'var(--accent-text)' : 'var(--text)' }}>{f.title}</span>
+          <span className="small muted">{f.body}</span>
+        </div>
+      ))}
+
+      <div className="grid2">
+        {([['crossfit', 'CROSSFIT', lastCf], ['hyrox', 'HYROX', lastHx]] as const).map(([s, label, last]) => (
+          <button key={s} type="button" className="card" onClick={() => go('record?s=' + s)} style={{ border: '1px solid var(--line2)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 120 }}>
+            <span className="display" style={{ fontSize: 26 }}>{label}</span>
+            <span className="small muted" style={{ marginTop: 'auto' }}>{last ? '최근 · ' + (last.name || last.format) : '아직 기록 없음'}</span>
+            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>+ 기록하기</span>
+          </button>
+        ))}
+      </div>
+
+      <section className="col" style={{ gap: 10 }}>
+        <div className="between"><h2 className="h2">이번 주</h2><span className="small muted">CrossFit {cf} · HYROX {hx}</span></div>
+        <div className="grid3">
+          <div className="stat"><span>운동</span><span>{week.length}</span></div>
+          <div className="stat"><span>시간</span><span>{fmtMinutes(mins)}</span></div>
+          <div className="stat"><span>연속</span><span>{st}일</span></div>
+        </div>
+      </section>
+
+      <section className="col" style={{ gap: 0 }}>
+        <div className="between" style={{ marginBottom: 4 }}><h2 className="h2">최근 기록</h2>{sorted.length > 0 && <a href="#/history" className="small muted">전체 보기</a>}</div>
+        {sorted.length === 0
+          ? <div className="empty">첫 WOD를 기록해 보세요.<a href="#/record" className="btn btn-primary" style={{ width: '100%' }}>오늘 운동 기록하기</a></div>
+          : sorted.slice(0, 5).map((w) => <WorkoutRow key={w.id} w={w} onClick={() => go('history?d=' + w.date)} />)}
+      </section>
+    </main>
+  );
+}

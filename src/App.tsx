@@ -1,0 +1,78 @@
+import { createContext, useContext, useEffect, useState } from 'react';
+import { liveQuery } from 'dexie';
+import { db, type Profile } from './lib/db';
+import { ProfileSetup, LockScreen } from './screens/Profile';
+import { Home } from './screens/Home';
+import { Record } from './screens/Record';
+import { History } from './screens/History';
+import { Share } from './screens/Share';
+import { Settings } from './screens/Settings';
+import { Nav } from './Nav';
+
+export function useLive<T>(fn: () => Promise<T>, deps: unknown[], init: T): T {
+  const [v, setV] = useState<T>(init);
+  useEffect(() => {
+    const sub = liveQuery(fn).subscribe({ next: setV, error: (e) => console.error(e) });
+    return () => sub.unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return v;
+}
+
+export interface Route { name: string; params: URLSearchParams }
+function parseHash(): Route {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [name, qs] = h.split('?');
+  return { name: name || 'home', params: new URLSearchParams(qs || '') };
+}
+export function go(path: string) { location.hash = '#/' + path; }
+
+interface Session { profile: Profile; toast: (msg: string) => void }
+const Ctx = createContext<Session | null>(null);
+export function useSession(): Session { const s = useContext(Ctx); if (!s) throw new Error('no session'); return s; }
+
+const SESSION_KEY = 'zone5-unlocked';
+
+export function App() {
+  const [route, setRoute] = useState<Route>(parseHash());
+  const [profiles, setProfiles] = useState<Profile[] | null>(null);
+  const [activeId, setActiveId] = useState<number | null>(() => { try { return Number(localStorage.getItem('zone5-active')) || null; } catch { return null; } });
+  const [unlocked, setUnlocked] = useState<boolean>(() => { try { return sessionStorage.getItem(SESSION_KEY) === '1'; } catch { return false; } });
+  const [toastMsg, setToastMsg] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => { const f = () => setRoute(parseHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const sub = liveQuery(() => db.profiles.toArray()).subscribe({ next: setProfiles }); return () => sub.unsubscribe(); }, []);
+  useEffect(() => { window.scrollTo(0, 0); }, [route.name]);
+
+  const toast = (m: string) => { setToastMsg(m); setTimeout(() => setToastMsg(''), 2200); };
+  const choose = (id: number) => { setActiveId(id); try { localStorage.setItem('zone5-active', String(id)); } catch { /* ignore */ } };
+  const unlock = () => { setUnlocked(true); try { sessionStorage.setItem(SESSION_KEY, '1'); } catch { /* ignore */ } };
+
+  if (profiles === null) return <div className="app" />;
+  if (!profiles.length || creating) {
+    return <div className="app"><ProfileSetup canCancel={profiles.length > 0} onCancel={() => setCreating(false)} onDone={(id) => { choose(id); unlock(); setCreating(false); go('home'); }} /></div>;
+  }
+  const profile = profiles.find((p) => p.id === activeId) || profiles[0];
+  if (profile.pinHash && !unlocked) {
+    return <div className="app"><LockScreen profiles={profiles} profile={profile} onSwitch={(id) => choose(id)} onNew={() => setCreating(true)} onUnlock={unlock} /></div>;
+  }
+
+  let screen;
+  switch (route.name) {
+    case 'record': screen = <Record editId={Number(route.params.get('id')) || undefined} date={route.params.get('d') || undefined} sport={route.params.get('s') || undefined} key={route.params.toString()} />; break;
+    case 'history': screen = <History initial={route.params.get('d') || undefined} />; break;
+    case 'share': screen = <Share id={Number(route.params.get('id'))} />; break;
+    case 'settings': screen = <Settings onNewProfile={() => setCreating(true)} onSwitch={(id) => { choose(id); setUnlocked(false); try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } }} />; break;
+    default: screen = <Home />;
+  }
+  return (
+    <Ctx.Provider value={{ profile, toast }}>
+      <div className="app">
+        {screen}
+        <Nav current={route.name} />
+        {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      </div>
+    </Ctx.Provider>
+  );
+}
