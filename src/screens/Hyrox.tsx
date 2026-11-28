@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
+import { useMemo } from 'react';
+import { levels } from '../lib/level';
+import { LevelCard } from '../Level';
+import { MissionList } from './Titles';
 import { today } from '../lib/util';
 import { WorkoutRow } from './Home';
 
@@ -62,6 +66,7 @@ export function Splits({ splits, target }: { splits: { label: string; sec: numbe
 export function Hyrox() {
   const { profile } = useSession();
   const all = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
+  const lv = useMemo(() => levels(all, profile), [all, profile]);
   const hx = all.filter((w) => w.sport === 'hyrox').sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
   const [input, setInput] = useState(() => { const t = getTarget(); return t ? hms(t) : ''; });
   const total = parseHms(input);
@@ -75,6 +80,8 @@ export function Hyrox() {
         <h1 className="display" style={{ fontSize: 40, margin: 0 }}>HYROX</h1>
         <span className="small muted">{hx.length}회 기록</span>
       </div>
+      <LevelCard s={lv.sports.find((x) => x.id === 'hyrox')!} />
+      <MissionList p="week" ws={all} sport="hyrox" />
       <div className="grid2">
         <a href="#/hyrox-race" className="btn btn-primary">⏱ 레이스 스톱워치</a>
         <a href="#/record?s=hyrox" className="btn">+ 기록하기</a>

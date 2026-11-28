@@ -259,9 +259,9 @@ add({ id: 'avg-3x25', name: '삼관왕', cat: '평균 비교', tier: 'p', desc: 
 add({ id: 'avg-all', name: '약점 없음', cat: '평균 비교', tier: 'l', desc: '기록 있는 지표 4개 이상이 모두 평균 이상', test: (s) => s.aboveAll });
 
 // 미션 보상
-series('m-week', '미션', [1, 4, 12, 26, 52], ['미션 입문', '미션 러너', '미션 헌터', '미션 마스터', '미션 레전드'], (v) => `주간 미션 3개를 모두 깬 주 ${v}번`, (s) => s.missionWeeks);
-series('m-month', '미션', [1, 3, 6, 12], ['월간 클리어', '월간 3관왕', '월간 반년', '월간 1년'], (v) => `월간 미션을 모두 깬 달 ${v}번`, (s) => s.missionMonths);
-series('m-season', '미션', [1, 4], ['시즌 클리어', '시즌 1년 개근'], (v) => `시즌 미션을 모두 깬 시즌 ${v}번`, (s) => s.missionSeasons);
+series('m-week', '미션', [1, 4, 12, 26, 52], ['미션 입문', '미션 러너', '미션 헌터', '미션 마스터', '미션 레전드'], (v) => `한 종목의 주간 미션을 모두 깬 횟수 ${v}번`, (s) => s.missionWeeks);
+series('m-month', '미션', [1, 3, 6, 12], ['월간 클리어', '월간 3관왕', '월간 반년', '월간 1년'], (v) => `한 종목의 월간 미션을 모두 깬 횟수 ${v}번`, (s) => s.missionMonths);
+series('m-season', '미션', [1, 4], ['시즌 클리어', '시즌 1년 개근'], (v) => `한 종목의 시즌 미션을 모두 깬 횟수 ${v}번`, (s) => s.missionSeasons);
 
 // 히든
 const H = (id: string, name: string, tier: Tier, desc: string, test: (s: Stats) => boolean) => add({ id: `h-${id}`, name, cat: '히든', tier, desc, hidden: true, test });
@@ -302,33 +302,48 @@ export const titleById = (id?: string) => (id ? T.find((t) => t.id === id) : und
 
 // ---------- 미션 ----------
 export type Period = 'week' | 'month' | 'season';
-interface MissionDef { id: string; text: string; period: Period[]; goal: (p: Period) => number; val: (ws: Workout[], before: Workout[]) => number }
+export type SportId = 'crossfit' | 'hyrox';
+export const SPORTS: { id: SportId; ko: string; short: string }[] = [{ id: 'crossfit', ko: '크로스핏', short: 'CF' }, { id: 'hyrox', ko: '하이록스', short: 'HX' }];
+type G = Partial<Record<Period, number>>;
+interface MissionDef { id: string; text: string; sports: SportId[]; goal: Partial<Record<SportId, G>>; val: (ws: Workout[], before: Workout[]) => number }
 const cnt = (ws: Workout[], f: (w: Workout) => boolean) => ws.filter(f).length;
 const repsOf = (ws: Workout[], k: string) => ws.reduce((a, w) => a + (SKIP(w) ? 0 : (w.moves || []).filter((m) => m.key === k).reduce((x, m) => x + sumAmt(m.amount) * (w.format === '근력' ? 1 : w.sets || 1), 0)), 0);
+const distOf = (ws: Workout[], keys: string[]) => ws.reduce((a, w) => a + (SKIP(w) ? 0 : (w.moves || []).filter((m) => keys.includes(m.key)).reduce((x, m) => x + sumAmt(m.amount) * (w.sets || 1), 0)), 0);
+const BOTH: SportId[] = ['crossfit', 'hyrox'], CF: SportId[] = ['crossfit'], HX: SportId[] = ['hyrox'];
+const HX_STATION_MOVES = ['skierg', 'sled-push', 'sled-pull', 'burpee-broad-jump', 'row', 'farmers-carry', 'sandbag-lunge', 'wall-ball'];
 const MISSIONS: MissionDef[] = [
-  { id: 'n', text: '운동 {g}회 하기', period: ['week', 'month', 'season'], goal: (p) => ({ week: 3, month: 12, season: 36 })[p], val: (ws) => ws.length },
-  { id: 'n4', text: '운동 {g}회 하기', period: ['week', 'month'], goal: (p) => (p === 'week' ? 4 : 16), val: (ws) => ws.length },
-  { id: 'bench', text: '벤치마크 WOD {g}개 하기', period: ['week', 'month', 'season'], goal: (p) => ({ week: 1, month: 3, season: 6 })[p], val: (ws) => cnt(ws, (w) => w.sport === 'crossfit' && !!findBench(w.name || '')) },
-  { id: 'str', text: '근력 기록 {g}번 남기기', period: ['week', 'month'], goal: (p) => (p === 'week' ? 1 : 4), val: (ws) => cnt(ws, (w) => w.format === '근력') },
-  { id: 'new', text: '안 해본 동작 {g}개 해보기', period: ['week', 'month', 'season'], goal: (p) => ({ week: 1, month: 3, season: 5 })[p], val: (ws, before) => { const old = new Set(before.flatMap((w) => (w.moves || []).map((m) => m.key))); return new Set(ws.flatMap((w) => (w.moves || []).map((m) => m.key)).filter((k) => !old.has(k))).size; } },
-  { id: 'again', text: '지난 WOD 다시 하기 {g}번', period: ['week', 'month'], goal: (p) => (p === 'week' ? 1 : 3), val: (ws, before) => { const names = new Set(before.filter((w) => w.name && w.format !== '근력').map((w) => w.name.trim().toLowerCase())); return cnt(ws, (w) => !!w.name && names.has(w.name.trim().toLowerCase())); } },
-  { id: 'pr', text: 'PR {g}번 세우기', period: ['week', 'month', 'season'], goal: (p) => ({ week: 1, month: 3, season: 8 })[p], val: (ws) => cnt(ws, (w) => w.pr) },
-  { id: 'notes', text: '운동 메모 {g}개 남기기', period: ['week', 'month'], goal: (p) => (p === 'week' ? 3 : 10), val: (ws) => cnt(ws, (w) => !!(w.good || w.bad || w.next || '').trim()) },
-  { id: 'run', text: '러닝 {g}km', period: ['week', 'month', 'season'], goal: (p) => ({ week: 5, month: 30, season: 100 })[p], val: (ws) => Math.floor(ws.reduce((a, w) => a + (SKIP(w) ? 0 : (w.moves || []).filter((m) => m.key === 'run').reduce((x, m) => x + sumAmt(m.amount) * (w.sets || 1), 0)), 0) / 1000) },
-  { id: 'weekend', text: '주말에 운동 {g}번', period: ['week', 'month'], goal: (p) => (p === 'week' ? 1 : 4), val: (ws) => cnt(ws, (w) => [0, 6].includes(new Date(w.date + 'T12:00:00').getDay())) },
-  { id: 'hyrox', text: '하이록스 훈련 {g}번', period: ['week', 'month', 'season'], goal: (p) => ({ week: 1, month: 4, season: 10 })[p], val: (ws) => cnt(ws, (w) => w.sport === 'hyrox') },
-  { id: 'wb', text: '월볼 {g}개', period: ['week', 'month'], goal: (p) => (p === 'week' ? 100 : 500), val: (ws) => repsOf(ws, 'wall-ball') },
-  { id: 'burpee', text: '버피 {g}개', period: ['week', 'month'], goal: (p) => (p === 'week' ? 100 : 400), val: (ws) => repsOf(ws, 'burpee') + repsOf(ws, 'bar-facing-burpee') },
-  { id: 'pullup', text: '풀업 {g}개', period: ['week', 'month'], goal: (p) => (p === 'week' ? 100 : 500), val: (ws) => repsOf(ws, 'pull-up') + repsOf(ws, 'chest-to-bar') },
-  { id: 'rx', text: 'Rx로 {g}번', period: ['week', 'month'], goal: (p) => (p === 'week' ? 2 : 8), val: (ws) => cnt(ws, (w) => w.sport === 'crossfit' && w.rx) },
-  { id: 'formats', text: '서로 다른 포맷 {g}개 (For Time, AMRAP, EMOM 등)', period: ['week', 'month'], goal: (p) => (p === 'week' ? 2 : 4), val: (ws) => new Set(ws.map((w) => w.format)).size },
-  { id: 'sports', text: '크로스핏과 하이록스 둘 다 하기', period: ['week', 'month'], goal: () => 2, val: (ws) => new Set(ws.map((w) => w.sport)).size },
-  { id: 'days', text: '서로 다른 날 {g}일 운동', period: ['week', 'month', 'season'], goal: (p) => ({ week: 3, month: 12, season: 40 })[p], val: (ws) => new Set(ws.map((w) => w.date)).size },
-  { id: 'long', text: '한 번에 {g}분 이상 운동', period: ['week', 'month'], goal: (p) => (p === 'week' ? 30 : 60), val: (ws) => Math.max(0, ...ws.map((w) => w.durationMin || 0)) },
-  { id: 'girls', text: '서로 다른 Girls WOD {g}개', period: ['season'], goal: () => 5, val: (ws) => new Set(ws.map((w) => findBench(w.name || '')).filter((b) => b?.kind === 'Girl').map((b) => b!.name)).size },
-  { id: 'hero', text: 'Hero WOD 완주', period: ['month', 'season'], goal: () => 1, val: (ws) => cnt(ws, (w) => findBench(w.name || '')?.kind === 'Hero') }
+  // 두 종목 공통
+  { id: 'n', text: '운동 {g}회 하기', sports: BOTH, goal: { crossfit: { week: 3, month: 12, season: 36 }, hyrox: { week: 2, month: 8, season: 24 } }, val: (ws) => ws.length },
+  { id: 'days', text: '서로 다른 날 {g}일 운동', sports: BOTH, goal: { crossfit: { week: 3, month: 12, season: 40 }, hyrox: { week: 2, month: 8, season: 24 } }, val: (ws) => new Set(ws.map((w) => w.date)).size },
+  { id: 'new', text: '안 해본 동작 {g}개 해보기', sports: BOTH, goal: { crossfit: { week: 1, month: 3, season: 5 }, hyrox: { week: 1, month: 2, season: 4 } }, val: (ws, before) => { const old = new Set(before.flatMap((w) => (w.moves || []).map((m) => m.key))); return new Set(ws.flatMap((w) => (w.moves || []).map((m) => m.key)).filter((k) => !old.has(k))).size; } },
+  { id: 'pr', text: 'PR {g}번 세우기', sports: BOTH, goal: { crossfit: { week: 1, month: 3, season: 8 }, hyrox: { month: 1, season: 3 } }, val: (ws) => cnt(ws, (w) => w.pr) },
+  { id: 'notes', text: '운동 메모 {g}개 남기기', sports: BOTH, goal: { crossfit: { week: 3, month: 10 }, hyrox: { week: 2, month: 6 } }, val: (ws) => cnt(ws, (w) => !!(w.good || w.bad || w.next || '').trim()) },
+  { id: 'weekend', text: '주말에 운동 {g}번', sports: BOTH, goal: { crossfit: { week: 1, month: 4 }, hyrox: { week: 1, month: 3 } }, val: (ws) => cnt(ws, (w) => [0, 6].includes(new Date(w.date + 'T12:00:00').getDay())) },
+  { id: 'again', text: '지난 운동 다시 하기 {g}번', sports: BOTH, goal: { crossfit: { week: 1, month: 3 }, hyrox: { month: 2 } }, val: (ws, before) => { const names = new Set(before.filter((w) => w.name && w.format !== '근력').map((w) => w.name.trim().toLowerCase())); return cnt(ws, (w) => !!w.name && names.has(w.name.trim().toLowerCase())); } },
+  { id: 'long', text: '한 번에 {g}분 이상 운동', sports: BOTH, goal: { crossfit: { week: 30, month: 60 }, hyrox: { week: 45, month: 75 } }, val: (ws) => Math.max(0, ...ws.map((w) => w.durationMin || 0)) },
+  // 크로스핏
+  { id: 'n4', text: '운동 {g}회 하기', sports: CF, goal: { crossfit: { week: 4, month: 16 } }, val: (ws) => ws.length },
+  { id: 'bench', text: '벤치마크 WOD {g}개 하기', sports: CF, goal: { crossfit: { week: 1, month: 3, season: 6 } }, val: (ws) => cnt(ws, (w) => !!findBench(w.name || '')) },
+  { id: 'str', text: '근력 기록 {g}번 남기기', sports: CF, goal: { crossfit: { week: 1, month: 4, season: 10 } }, val: (ws) => cnt(ws, (w) => w.format === '근력') },
+  { id: 'wb', text: '월볼 {g}개', sports: CF, goal: { crossfit: { week: 100, month: 500 } }, val: (ws) => repsOf(ws, 'wall-ball') },
+  { id: 'burpee', text: '버피 {g}개', sports: CF, goal: { crossfit: { week: 100, month: 400 } }, val: (ws) => repsOf(ws, 'burpee') + repsOf(ws, 'bar-facing-burpee') },
+  { id: 'pullup', text: '풀업 {g}개', sports: CF, goal: { crossfit: { week: 100, month: 500 } }, val: (ws) => repsOf(ws, 'pull-up') + repsOf(ws, 'chest-to-bar') },
+  { id: 'rx', text: 'Rx로 {g}번', sports: CF, goal: { crossfit: { week: 2, month: 8, season: 24 } }, val: (ws) => cnt(ws, (w) => w.rx) },
+  { id: 'formats', text: '서로 다른 포맷 {g}개 (For Time, AMRAP, EMOM 등)', sports: CF, goal: { crossfit: { week: 2, month: 4 } }, val: (ws) => new Set(ws.map((w) => w.format)).size },
+  { id: 'oly', text: '스내치나 클린 들어간 운동 {g}번', sports: CF, goal: { crossfit: { week: 1, month: 4 } }, val: (ws) => cnt(ws, (w) => (w.moves || []).some((m) => /snatch|clean/.test(m.key))) },
+  { id: 'girls', text: '서로 다른 Girls WOD {g}개', sports: CF, goal: { crossfit: { month: 2, season: 5 } }, val: (ws) => new Set(ws.map((w) => findBench(w.name || '')).filter((b) => b?.kind === 'Girl').map((b) => b!.name)).size },
+  { id: 'hero', text: 'Hero WOD 완주', sports: CF, goal: { crossfit: { month: 1, season: 1 } }, val: (ws) => cnt(ws, (w) => findBench(w.name || '')?.kind === 'Hero') },
+  // 하이록스
+  { id: 'run', text: '러닝 {g}km', sports: HX, goal: { hyrox: { week: 5, month: 20, season: 60 } }, val: (ws) => Math.floor(distOf(ws, ['run']) / 1000) },
+  { id: 'sled', text: '슬레드 훈련 {g}번', sports: HX, goal: { hyrox: { week: 1, month: 4, season: 10 } }, val: (ws) => cnt(ws, (w) => (w.moves || []).some((m) => m.key === 'sled-push' || m.key === 'sled-pull')) },
+  { id: 'stations', text: '하이록스 스테이션 동작 {g}종류', sports: HX, goal: { hyrox: { week: 3, month: 6, season: 8 } }, val: (ws) => new Set(ws.flatMap((w) => (w.moves || []).map((m) => m.key)).filter((k) => HX_STATION_MOVES.includes(k))).size },
+  { id: 'erg', text: '로잉·스키 합계 {g}m', sports: HX, goal: { hyrox: { week: 2000, month: 10000, season: 30000 } }, val: (ws) => distOf(ws, ['row', 'skierg']) },
+  { id: 'hwb', text: '월볼 {g}개', sports: HX, goal: { hyrox: { week: 100, month: 400 } }, val: (ws) => repsOf(ws, 'wall-ball') },
+  { id: 'bbj', text: '버피 브로드 점프 {g}m', sports: HX, goal: { hyrox: { week: 80, month: 320 } }, val: (ws) => distOf(ws, ['burpee-broad-jump']) },
+  { id: 'carry', text: '파머스 캐리·샌드백 런지 {g}번', sports: HX, goal: { hyrox: { week: 1, month: 4 } }, val: (ws) => cnt(ws, (w) => (w.moves || []).some((m) => m.key === 'farmers-carry' || m.key === 'sandbag-lunge' || m.key === 'sandbag-carry')) },
+  { id: 'sim', text: '하이록스 시뮬레이션이나 레이스 완주', sports: HX, goal: { hyrox: { month: 1, season: 1 } }, val: (ws) => cnt(ws, (w) => (w.splits?.length || 0) >= 16 || /레이스|race|시뮬|대회/i.test(w.name || '')) }
 ];
-const COUNT: Record<Period, number> = { week: 3, month: 3, season: 2 };
+const COUNT: Record<Period, number> = { week: 3, month: 2, season: 2 };
 
 function hash(str: string) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 export function periodKey(p: Period, date: string): string {
@@ -343,19 +358,26 @@ export function periodRange(p: Period, key: string): [string, string] {
   return [`${y}-${String(m0).padStart(2, '0')}-01`, `${y}-${String(m1).padStart(2, '0')}-${String(last).padStart(2, '0')}`];
 }
 export interface Mission { id: string; text: string; cur: number; goal: number; done: boolean }
-export function missionsFor(p: Period, key: string, all: Workout[]): Mission[] {
-  const pool = MISSIONS.filter((m) => m.period.includes(p));
-  const picked = [...pool].sort((a, b) => hash(key + a.id) - hash(key + b.id)).filter((m, i, arr) => !(m.id === 'n4' && arr.slice(0, i).some((x) => x.id === 'n')) && !(m.id === 'n' && arr.slice(0, i).some((x) => x.id === 'n4'))).slice(0, COUNT[p]);
+export function missionsFor(p: Period, key: string, all: Workout[], sport: SportId): Mission[] {
+  const pool = MISSIONS.filter((m) => m.sports.includes(sport) && m.goal[sport]?.[p] !== undefined);
+  const picked = [...pool].sort((a, b) => hash(key + sport + a.id) - hash(key + sport + b.id)).filter((m, i, arr) => !(m.id === 'n4' && arr.slice(0, i).some((x) => x.id === 'n')) && !(m.id === 'n' && arr.slice(0, i).some((x) => x.id === 'n4'))).slice(0, COUNT[p]);
   const [a, b] = periodRange(p, key);
-  const inP = all.filter((w) => w.date >= a && w.date <= b), before = all.filter((w) => w.date < a);
-  return picked.map((m) => { const goal = m.goal(p), cur = m.val(inP, before); return { id: m.id, text: m.text.replace('{g}', String(goal)), cur: Math.min(goal, cur), goal, done: cur >= goal }; });
+  const mine = all.filter((w) => w.sport === sport);
+  const inP = mine.filter((w) => w.date >= a && w.date <= b), before = mine.filter((w) => w.date < a);
+  return picked.map((m) => { const goal = m.goal[sport]![p]!, cur = m.val(inP, before); return { id: m.id, text: m.text.replace('{g}', goal.toLocaleString('ko-KR')), cur: Math.min(goal, cur), goal, done: cur >= goal }; });
+}
+// 종목별로 지난 기간들의 미션 결과 (XP 계산에도 씀)
+export function missionRecord(ws: Workout[], sport: SportId) {
+  const out = { week: { done: 0, full: 0 }, month: { done: 0, full: 0 }, season: { done: 0, full: 0 } } as Record<Period, { done: number; full: number }>;
+  const mine = ws.filter((w) => w.sport === sport);
+  for (const p of ['week', 'month', 'season'] as Period[]) {
+    for (const k of new Set(mine.map((w) => periodKey(p, w.date)))) { const ms = missionsFor(p, k, ws, sport), d = ms.filter((m) => m.done).length; out[p].done += d; if (d === ms.length && ms.length) out[p].full++; }
+  }
+  return out;
 }
 function missionHistory(ws: Workout[]) {
   const out = { weeks: 0, months: 0, seasons: 0 };
-  for (const [p, f] of [['week', 'weeks'], ['month', 'months'], ['season', 'seasons']] as [Period, 'weeks' | 'months' | 'seasons'][]) {
-    const keys = new Set(ws.map((w) => periodKey(p, w.date)));
-    for (const k of keys) if (missionsFor(p, k, ws).every((m) => m.done)) out[f]++;
-  }
+  for (const sp of SPORTS) { const r = missionRecord(ws, sp.id); out.weeks += r.week.full; out.months += r.month.full; out.seasons += r.season.full; }
   return out;
 }
 
