@@ -44,7 +44,7 @@ function stored<T extends string>(key: string, ok: readonly T[], def: T): T {
 }
 function keep(key: string, v: string) { try { localStorage.setItem(key, v); } catch { /* ignore */ } }
 
-interface Look { H: number; sticker: boolean; color: Color; zoom: number; ox: number; oy: number; tone: number }
+interface Look { H: number; sticker: boolean; color: Color; zoom: number; ox: number; oy: number; tone: number; ts: number }
 
 /** 사진이 카드를 꽉 채우도록 크기를 잡고, 옮긴 만큼(ox, oy)을 넘치지 않게 제한 */
 function place(src: { width: number; height: number }, H: number, zoom: number, ox: number, oy: number) {
@@ -68,7 +68,8 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
   const { fg, accent, onAccent } = PALETTE[look.color];
   const light = look.color === 'black'; // 검은 글씨면 사진을 밝게 눌러 줌
   const shade = (a: number) => (light ? `rgba(255,255,255,${a * 0.85})` : `rgba(0,0,0,${a})`);
-  const k = Math.sqrt(H / 1920); // 비율이 작아지면 글씨·여백도 같이 줄임
+  const kb = Math.sqrt(H / 1920); // 비율이 작아지면 글씨·여백도 같이 줄임
+  const k = kb * look.ts; // 사용자가 고른 글씨 크기
   const ctx = canvas.getContext('2d')!;
   canvas.width = W; canvas.height = H;
   ctx.clearRect(0, 0, W, H);
@@ -88,12 +89,12 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     const bottom = ctx.createLinearGradient(0, H * 0.4, 0, H);
     bottom.addColorStop(0, shade(0)); bottom.addColorStop(1, shade(0.78));
     ctx.fillStyle = bottom; ctx.fillRect(0, 0, W, H);
-    const top = ctx.createLinearGradient(0, 0, 0, 320 * k);
+    const top = ctx.createLinearGradient(0, 0, 0, 320 * kb);
     top.addColorStop(0, shade(0.45)); top.addColorStop(1, shade(0));
-    ctx.fillStyle = top; ctx.fillRect(0, 0, W, 320 * k);
+    ctx.fillStyle = top; ctx.fillRect(0, 0, W, 320 * kb);
   }
 
-  const X = 80, maxW = W - 160, LH = Math.round(58 * k), M = Math.round(150 * k);
+  const X = 80, maxW = W - 160, LH = Math.round(58 * k), M = Math.round(150 * kb);
   ctx.fillStyle = fg; ctx.textBaseline = 'alphabetic';
 
   if (o.logo) {
@@ -262,6 +263,7 @@ export function Share({ id }: { id: number }) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [tone, setTone] = useState(0);
+  const [ts, setTs] = useState(1);
   const [mode, setMode] = useState<Mode>('photo');
   const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, level: false, title: false, moves: false, muscles: false, streak: false, date: false, logo: true });
   const [tpl, setTplState] = useState<Tpl>(() => stored(KEY.tpl, TPLS.map((t) => t.k), 'bottom'));
@@ -289,7 +291,7 @@ export function Share({ id }: { id: number }) {
     if (!w || !viewRef.current) return;
     let alive = true;
     const work = workRef.current || (workRef.current = document.createElement('canvas'));
-    const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone };
+    const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone, ts };
     draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tpl, look, titleById(profile.title)?.name, lvText).then(() => {
       if (!alive || !viewRef.current) return;
       const view = viewRef.current;
@@ -299,7 +301,7 @@ export function Share({ id }: { id: number }) {
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w?.id, w?.result, src, o, st, tpl, profile.title, lvText, H, sticker, color, zoom, pan, tone]);
+  }, [w?.id, w?.result, src, o, st, tpl, profile.title, lvText, H, sticker, color, zoom, pan, tone, ts]);
 
   const resetPhoto = () => { setZoom(1); setPan({ x: 0, y: 0 }); setTone(0); };
   const onPhoto = (f: File) => {
@@ -426,6 +428,13 @@ export function Share({ id }: { id: number }) {
       <div className="seg" role="group" aria-label="템플릿">
         {TPLS.map((t) => <button key={t.k} type="button" aria-pressed={tpl === t.k} onClick={() => setTpl(t.k)}>{t.label}</button>)}
       </div>
+      <label className="label">글씨 크기 {Math.round(ts * 100)}%
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="chip" aria-label="글씨 작게" onClick={() => setTs((v) => Math.max(0.6, +(v - 0.1).toFixed(2)))}>−</button>
+          <input type="range" min={0.6} max={1.5} step={0.01} value={ts} onChange={(e) => setTs(+e.target.value)} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY, flex: 1 }} />
+          <button type="button" className="chip" aria-label="글씨 크게" onClick={() => setTs((v) => Math.min(1.5, +(v + 0.1).toFixed(2)))}>+</button>
+        </div>
+      </label>
       <div className="between">
         <span className="small muted">글자 색</span>
         <div className="row" style={{ gap: 10 }}>
