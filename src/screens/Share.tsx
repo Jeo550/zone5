@@ -5,9 +5,10 @@ import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
 import { displayResult, labelDate, moveText, musclesOf, streak } from '../lib/util';
 
-const W = 1080, H = 1920;
-const WHITE = '#EDEBE7';
+const W = 1080;
+const OFF = '#EDEBE7';
 const BURGUNDY = '#7A1F2B';
+const INK = '#0B0B0B';
 const hasHangul = (s: string) => /[가-힣ㄱ-ㅎ]/.test(s);
 const fontFor = (s: string, px: number) => (hasHangul(s) ? `900 ${px}px "Noto Sans KR"` : `400 ${px}px Anton, "Noto Sans KR"`);
 
@@ -17,50 +18,96 @@ const OPTS: { k: Opt; label: string }[] = [
   { k: 'level', label: '레벨' }, { k: 'title', label: '내 수식어' }, { k: 'streak', label: '연속 기록' }, { k: 'date', label: '날짜' }, { k: 'logo', label: 'ZONE5 로고' }
 ];
 
+type Tpl = 'bottom' | 'center' | 'split' | 'band';
+const TPLS: { k: Tpl; label: string }[] = [
+  { k: 'bottom', label: '기본' }, { k: 'center', label: '센터' }, { k: 'split', label: '스플릿' }, { k: 'band', label: '밴드' }
+];
+type Ratio = '9:16' | '4:5' | '1:1';
+const RATIOS: { k: Ratio; label: string; h: number }[] = [
+  { k: '9:16', label: '스토리 9:16', h: 1920 }, { k: '4:5', label: '피드 4:5', h: 1350 }, { k: '1:1', label: '정사각 1:1', h: 1080 }
+];
+type Color = 'white' | 'burgundy' | 'black';
+const COLORS: { k: Color; label: string; sw: string }[] = [
+  { k: 'white', label: '화이트', sw: OFF }, { k: 'burgundy', label: '버건디', sw: BURGUNDY }, { k: 'black', label: '블랙', sw: INK }
+];
+// 글자색, 포인트색(PR·밴드·로고 5), 포인트 위 글자색
+const PALETTE: Record<Color, { fg: string; accent: string; onAccent: string }> = {
+  white: { fg: OFF, accent: BURGUNDY, onAccent: OFF },
+  burgundy: { fg: BURGUNDY, accent: OFF, onAccent: BURGUNDY },
+  black: { fg: INK, accent: BURGUNDY, onAccent: OFF }
+};
+type Mode = 'photo' | 'sticker';
+
+const KEY = { tpl: 'zone5-share-tpl', ratio: 'zone5-share-ratio', color: 'zone5-share-color' };
+function stored<T extends string>(key: string, ok: readonly T[], def: T): T {
+  try { const v = localStorage.getItem(key) as T; return ok.includes(v) ? v : def; } catch { return def; }
+}
+function keep(key: string, v: string) { try { localStorage.setItem(key, v); } catch { /* ignore */ } }
+
+interface Look { H: number; sticker: boolean; color: Color; zoom: number; ox: number; oy: number; tone: number }
+
+/** 사진이 카드를 꽉 채우도록 크기를 잡고, 옮긴 만큼(ox, oy)을 넘치지 않게 제한 */
+function place(src: { width: number; height: number }, H: number, zoom: number, ox: number, oy: number) {
+  const s = Math.max(W / src.width, H / src.height) * zoom;
+  const dw = src.width * s, dh = src.height * s;
+  const mx = (dw - W) / 2, my = (dh - H) / 2;
+  const cx = Math.max(-mx, Math.min(mx, ox)), cy = Math.max(-my, Math.min(my, oy));
+  return { dw, dh, x: (W - dw) / 2 + cx, y: (H - dh) / 2 + cy, cx, cy };
+}
+
 function fit(ctx: CanvasRenderingContext2D, text: string, max: number, start: number, min: number): number {
-  let px = start;
+  let px = Math.round(start);
   while (px > min) { ctx.font = fontFor(text, px); if (ctx.measureText(text).width <= max) break; px -= 6; }
   return px;
 }
 
-async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement | null, o: Record<Opt, boolean>, st: number, tpl: Tpl, title = '', level = '') {
+async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElement | null, o: Record<Opt, boolean>, st: number, tpl: Tpl, look: Look, title = '', level = '') {
   const txt = [w.name, w.format, w.result, w.date, 'ZONE5PR', '연속일 · lb', ...w.moves.map(moveText), musclesOf(w).join('')].join('').toUpperCase();
   await Promise.all(['400 100px Anton', '900 100px "Noto Sans KR"', '400 40px "Noto Sans KR"', '700 40px "Space Grotesk"'].map((f) => document.fonts.load(f, txt).catch(() => null)));
+  const { H, sticker } = look;
+  const { fg, accent, onAccent } = PALETTE[look.color];
+  const light = look.color === 'black'; // 검은 글씨면 사진을 밝게 눌러 줌
+  const shade = (a: number) => (light ? `rgba(255,255,255,${a * 0.85})` : `rgba(0,0,0,${a})`);
+  const k = Math.sqrt(H / 1920); // 비율이 작아지면 글씨·여백도 같이 줄임
   const ctx = canvas.getContext('2d')!;
   canvas.width = W; canvas.height = H;
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  if (img) {
-    const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-    const iw = img.naturalWidth * s, ih = img.naturalHeight * s;
-    ctx.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih);
-  } else {
-    const g = ctx.createRadialGradient(W * 0.8, H * 0.15, 0, W * 0.8, H * 0.15, H * 0.9);
-    g.addColorStop(0, '#2a0b10'); g.addColorStop(1, '#000');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  }
-  // 글씨가 잘 보이게 아래쪽과 위쪽을 살짝 어둡게
-  const bottom = ctx.createLinearGradient(0, H * 0.4, 0, H);
-  bottom.addColorStop(0, 'rgba(0,0,0,0)'); bottom.addColorStop(1, 'rgba(0,0,0,0.78)');
-  ctx.fillStyle = bottom; ctx.fillRect(0, 0, W, H);
-  const top = ctx.createLinearGradient(0, 0, 0, 320);
-  top.addColorStop(0, 'rgba(0,0,0,0.45)'); top.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = top; ctx.fillRect(0, 0, W, 320);
+  ctx.clearRect(0, 0, W, H);
 
-  const X = 80, maxW = W - 160;
-  ctx.fillStyle = WHITE; ctx.textBaseline = 'alphabetic';
+  if (!sticker) {
+    ctx.fillStyle = light ? '#d9d6d1' : '#000'; ctx.fillRect(0, 0, W, H);
+    if (src) {
+      const p = place(src, H, look.zoom, look.ox, look.oy);
+      ctx.drawImage(src, p.x, p.y, p.dw, p.dh);
+      if (look.tone > 0) { ctx.fillStyle = shade(look.tone); ctx.fillRect(0, 0, W, H); }
+    } else if (!light) {
+      const g = ctx.createRadialGradient(W * 0.8, H * 0.15, 0, W * 0.8, H * 0.15, H * 0.9);
+      g.addColorStop(0, '#2a0b10'); g.addColorStop(1, '#000');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    // 글씨가 잘 보이게 아래쪽과 위쪽을 살짝 눌러 줌
+    const bottom = ctx.createLinearGradient(0, H * 0.4, 0, H);
+    bottom.addColorStop(0, shade(0)); bottom.addColorStop(1, shade(0.78));
+    ctx.fillStyle = bottom; ctx.fillRect(0, 0, W, H);
+    const top = ctx.createLinearGradient(0, 0, 0, 320 * k);
+    top.addColorStop(0, shade(0.45)); top.addColorStop(1, shade(0));
+    ctx.fillStyle = top; ctx.fillRect(0, 0, W, 320 * k);
+  }
+
+  const X = 80, maxW = W - 160, LH = Math.round(58 * k), M = Math.round(150 * k);
+  ctx.fillStyle = fg; ctx.textBaseline = 'alphabetic';
 
   if (o.logo) {
     ctx.save();
-    ctx.translate(X, 150); ctx.transform(1, 0, -0.176, 1, 0, 0); // 로고처럼 10도 기울임
-    ctx.font = '400 56px Anton'; ctx.textAlign = 'left';
+    ctx.translate(X, M); ctx.transform(1, 0, -0.176, 1, 0, 0); // 로고처럼 10도 기울임
+    ctx.font = `400 ${Math.round(56 * k)}px Anton`; ctx.textAlign = 'left';
     ctx.fillText('ZONE', 0, 0);
     const zw = ctx.measureText('ZONE').width;
-    ctx.fillStyle = '#7A1F2B'; ctx.fillText('5', zw, 0);
-    ctx.restore(); ctx.fillStyle = WHITE;
+    ctx.fillStyle = look.color === 'burgundy' ? OFF : BURGUNDY; ctx.fillText('5', zw, 0);
+    ctx.restore(); ctx.fillStyle = fg;
   }
   if (o.date) {
-    ctx.font = '700 36px "Space Grotesk", "Noto Sans KR"'; ctx.textAlign = 'right';
-    ctx.fillText(w.date.replace(/-/g, '.'), W - X, 146); ctx.textAlign = 'left';
+    ctx.font = `700 ${Math.round(36 * k)}px "Space Grotesk", "Noto Sans KR"`; ctx.textAlign = 'right';
+    ctx.fillText(w.date.replace(/-/g, '.'), W - X, M - 4); ctx.textAlign = 'left';
   }
 
   const extras: string[] = [];
@@ -74,118 +121,224 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, img: HTMLImageElement
   const nm = (w.name || w.format).toUpperCase();
   const showPR = o.pr && w.pr;
 
-  const pr = (x: number, y: number, align: 'left' | 'center' | 'right', bg = BURGUNDY, fg = WHITE) => {
-    ctx.font = '400 44px Anton';
-    const tw = ctx.measureText('PR').width + 44;
+  const pr = (x: number, y: number, align: 'left' | 'center' | 'right', bg = accent, tc = onAccent) => {
+    ctx.font = `400 ${Math.round(44 * k)}px Anton`;
+    const pad = 22 * k, tw = ctx.measureText('PR').width + pad * 2;
     const left = align === 'left' ? x : align === 'center' ? x - tw / 2 : x - tw;
-    ctx.fillStyle = bg; ctx.fillRect(left, y - 58, tw, 70);
-    ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText('PR', left + 22, y - 6);
-    ctx.fillStyle = WHITE;
+    ctx.fillStyle = bg; ctx.fillRect(left, y - 58 * k, tw, 70 * k);
+    ctx.fillStyle = tc; ctx.textAlign = 'left'; ctx.fillText('PR', left + pad, y - 6 * k);
+    ctx.fillStyle = fg;
   };
   const lines = (list: string[], x: number, yBottom: number, align: CanvasTextAlign) => {
-    ctx.font = '400 38px "Noto Sans KR"'; ctx.textAlign = align; ctx.globalAlpha = 0.85;
+    ctx.font = `400 ${Math.round(38 * k)}px "Noto Sans KR"`; ctx.textAlign = align; ctx.globalAlpha = 0.85;
     let y = yBottom;
-    for (let i = list.length - 1; i >= 0; i--) { ctx.fillText(list[i], x, y); y -= 58; }
+    for (let i = list.length - 1; i >= 0; i--) { ctx.fillText(list[i], x, y); y -= LH; }
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
-    return y + 58;
+    return y + LH;
   };
 
   if (tpl === 'center') {
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = WHITE;
+    if (!sticker) { ctx.fillStyle = shade(0.3); ctx.fillRect(0, 0, W, H); ctx.fillStyle = fg; }
     const cx = W / 2;
-    const rpx = fit(ctx, res, maxW, 340, 120);
-    const npx = fit(ctx, nm, maxW, 110, 56);
+    const rpx = fit(ctx, res, maxW, 340 * k, 100);
+    const npx = fit(ctx, nm, maxW, 110 * k, 48);
     const ry = H * 0.5 + rpx * 0.38;
     ctx.textAlign = 'center';
     ctx.font = fontFor(res, rpx); ctx.fillText(res, cx, ry);
-    const lineY = ry - rpx * 0.95 - 26;
-    ctx.fillStyle = BURGUNDY; ctx.fillRect(cx - 60, lineY, 120, 8); ctx.fillStyle = WHITE;
-    ctx.font = fontFor(nm, npx); ctx.fillText(nm, cx, lineY - 34);
+    const lineY = ry - rpx * 0.95 - 26 * k;
+    ctx.fillStyle = accent; ctx.fillRect(cx - 60, lineY, 120, 8); ctx.fillStyle = fg;
+    ctx.font = fontFor(nm, npx); ctx.fillText(nm, cx, lineY - 34 * k);
     ctx.textAlign = 'left';
-    if (showPR) pr(cx, lineY - 34 - npx - 30, 'center');
-    lines(extras, cx, H - 150, 'center');
+    if (showPR) pr(cx, lineY - 34 * k - npx - 30 * k, 'center');
+    lines(extras, cx, sticker ? ry + 40 * k + LH * extras.length : H - M, 'center');
     return;
   }
   if (tpl === 'split') {
-    const npx = fit(ctx, nm, maxW, 170, 70);
-    let y = 260 + npx;
+    const npx = fit(ctx, nm, maxW, 170 * k, 64);
+    let y = 260 * k + npx;
     ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
-    y += 26; ctx.fillStyle = BURGUNDY; ctx.fillRect(X, y, 140, 8); ctx.fillStyle = WHITE;
-    if (extras.length) lines(extras, X, y + 40 + 58 * extras.length, 'left');
-    const rpx = fit(ctx, res, maxW, 360, 120);
-    ctx.textAlign = 'right'; ctx.font = fontFor(res, rpx); ctx.fillText(res, W - X + 6, H - 150); ctx.textAlign = 'left';
-    if (showPR) pr(W - X, H - 150 - rpx * 0.95 - 20, 'right');
+    y += 26 * k; ctx.fillStyle = accent; ctx.fillRect(X, y, 140, 8); ctx.fillStyle = fg;
+    if (extras.length) lines(extras, X, y + 40 * k + LH * extras.length, 'left');
+    const rpx = fit(ctx, res, maxW, 360 * k, 100);
+    ctx.textAlign = 'right'; ctx.font = fontFor(res, rpx); ctx.fillText(res, W - X + 6, H - M); ctx.textAlign = 'left';
+    if (showPR) pr(W - X, H - M - rpx * 0.95 - 20 * k, 'right');
     return;
   }
   if (tpl === 'band') {
-    const rpx = fit(ctx, res, maxW, 240, 100);
-    const npx = fit(ctx, nm, maxW, 90, 50);
-    const bandH = 90 + npx + 24 + rpx * 0.95 + (extras.length ? 30 + extras.length * 58 : 0) + 110;
+    const rpx = fit(ctx, res, maxW, 240 * k, 90);
+    const npx = fit(ctx, nm, maxW, 90 * k, 44);
+    const bandH = 90 * k + npx + 24 * k + rpx * 0.95 + (extras.length ? 30 * k + extras.length * LH : 0) + 110 * k;
     const top = H - bandH;
-    ctx.fillStyle = BURGUNDY; ctx.fillRect(0, top, W, bandH); ctx.fillStyle = WHITE;
-    let y = top + 90 + npx * 0.8;
+    ctx.fillStyle = accent; ctx.fillRect(0, top, W, bandH); ctx.fillStyle = onAccent;
+    let y = top + 90 * k + npx * 0.8;
     ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
-    y += 24 + rpx * 0.95;
+    y += 24 * k + rpx * 0.95;
     ctx.font = fontFor(res, rpx); ctx.fillText(res, X - 4, y);
-    if (extras.length) lines(extras, X, y + 30 + extras.length * 58, 'left');
-    if (showPR) pr(X, top - 30, 'left', WHITE, BURGUNDY);
+    if (extras.length) { const keepFg = fg; ctx.fillStyle = onAccent; ctx.font = `400 ${Math.round(38 * k)}px "Noto Sans KR"`; ctx.globalAlpha = 0.85; let ly = y + 30 * k; for (const e of extras) { ly += LH; ctx.fillText(e, X, ly); } ctx.globalAlpha = 1; ctx.fillStyle = keepFg; }
+    if (showPR) pr(X, top - 30 * k, 'left', fg, look.color === 'black' ? OFF : accent);
     return;
   }
 
   // bottom (기본)
-  let y = lines(extras, X, H - 150, 'left') - 58;
-  if (extras.length) y -= 30; else y = H - 150;
-  const rpx = fit(ctx, res, maxW, 320, 120);
+  let y = lines(extras, X, H - M, 'left') - LH;
+  if (extras.length) y -= 30 * k; else y = H - M;
+  const rpx = fit(ctx, res, maxW, 320 * k, 100);
   ctx.font = fontFor(res, rpx); ctx.fillText(res, X - 6, y);
   y -= rpx * 0.95;
-  const npx = fit(ctx, nm, maxW, 130, 60);
+  const npx = fit(ctx, nm, maxW, 130 * k, 52);
   ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
-  y -= npx + 20;
+  y -= npx + 20 * k;
   if (showPR) pr(X, y, 'left');
 }
 
-type Tpl = 'bottom' | 'center' | 'split' | 'band';
-const TPLS: { k: Tpl; label: string }[] = [
-  { k: 'bottom', label: '기본' }, { k: 'center', label: '센터' }, { k: 'split', label: '스플릿' }, { k: 'band', label: '밴드' }
-];
-const TPL_KEY = 'zone5-share-tpl';
+/** 투명 스티커: 글씨가 있는 부분만 남기고 잘라 냄 */
+function cropToInk(from: HTMLCanvasElement, to: HTMLCanvasElement, pad = 28) {
+  const c = from.getContext('2d')!;
+  const { width: w, height: h } = from;
+  const d = c.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      if (d[row + x * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+  }
+  if (x1 < 0) { to.width = 1; to.height = 1; return; }
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  to.width = x1 - x0 + 1; to.height = y1 - y0 + 1;
+  const t = to.getContext('2d')!;
+  t.clearRect(0, 0, to.width, to.height);
+  t.drawImage(from, x0, y0, to.width, to.height, 0, 0, to.width, to.height);
+}
+
+/** 스티커: 잘라 낸 기록 위에 로고·날짜 한 줄을 붙여 한 덩어리로 */
+function stickerize(work: HTMLCanvasElement, view: HTMLCanvasElement, logo: boolean, date: string, color: Color) {
+  const body = document.createElement('canvas');
+  cropToInk(work, body);
+  if (!logo && !date) { view.width = body.width; view.height = body.height; view.getContext('2d')!.drawImage(body, 0, 0); return; }
+  const head = 72, pad = 28;
+  view.width = Math.max(body.width, 520); view.height = body.height + head;
+  const c = view.getContext('2d')!;
+  c.clearRect(0, 0, view.width, view.height);
+  c.drawImage(body, 0, head);
+  const { fg } = PALETTE[color];
+  c.textBaseline = 'alphabetic'; c.fillStyle = fg;
+  if (logo) {
+    c.save(); c.translate(pad, head + 6); c.transform(1, 0, -0.176, 1, 0, 0);
+    c.font = '400 52px Anton'; c.fillText('ZONE', 0, 0);
+    const zw = c.measureText('ZONE').width;
+    c.fillStyle = color === 'burgundy' ? OFF : BURGUNDY; c.fillText('5', zw, 0);
+    c.restore(); c.fillStyle = fg;
+  }
+  if (date) { c.font = '700 34px "Space Grotesk", "Noto Sans KR"'; c.textAlign = 'right'; c.fillText(date, view.width - pad, head + 4); c.textAlign = 'left'; }
+}
+
+/** 큰 사진은 줄여서 들고 있고(빠르게), 흑백 버전도 미리 만들어 둠 */
+function prepare(img: HTMLImageElement, bw: boolean): HTMLCanvasElement {
+  const s = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  const x = c.getContext('2d')!;
+  x.drawImage(img, 0, 0, c.width, c.height);
+  if (bw) {
+    const data = x.getImageData(0, 0, c.width, c.height);
+    const p = data.data;
+    for (let i = 0; i < p.length; i += 4) {
+      // 살짝 대비를 올린 흑백 (공격적인 느낌)
+      const l = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+      const v = Math.max(0, Math.min(255, (l - 128) * 1.15 + 128));
+      p[i] = p[i + 1] = p[i + 2] = v;
+    }
+    x.putImageData(data, 0, 0);
+  }
+  return c;
+}
 
 export function Share({ id }: { id: number }) {
   const { profile, toast } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], null as Workout[] | null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [bw, setBw] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [tone, setTone] = useState(0);
+  const [mode, setMode] = useState<Mode>('photo');
   const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, level: false, title: false, moves: false, muscles: false, streak: false, date: false, logo: true });
-  const [tpl, setTplState] = useState<Tpl>(() => { try { const v = localStorage.getItem(TPL_KEY) as Tpl; return TPLS.some((t) => t.k === v) ? v : 'bottom'; } catch { return 'bottom'; } });
-  const setTpl = (t: Tpl) => { setTplState(t); try { localStorage.setItem(TPL_KEY, t); } catch { /* ignore */ } };
-  const [preview, setPreview] = useState('');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [tpl, setTplState] = useState<Tpl>(() => stored(KEY.tpl, TPLS.map((t) => t.k), 'bottom'));
+  const [ratio, setRatioState] = useState<Ratio>(() => stored(KEY.ratio, RATIOS.map((r) => r.k), '9:16'));
+  const [color, setColorState] = useState<Color>(() => stored(KEY.color, COLORS.map((c) => c.k), 'white'));
+  const setTpl = (t: Tpl) => { setTplState(t); keep(KEY.tpl, t); };
+  const setRatio = (r: Ratio) => { setRatioState(r); keep(KEY.ratio, r); };
+  const setColor = (c: Color) => { setColorState(c); keep(KEY.color, c); };
+  const workRef = useRef<HTMLCanvasElement | null>(null);
+  const viewRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; z: number } | null>(null);
 
   const sorted = ws ? [...ws].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)) : [];
   const w = sorted.find((x) => x.id === id) || sorted[0];
   const st = ws ? streak(ws) : 0;
   const lvText = useMemo(() => { if (!ws || !w) return ''; const l = levels(ws, profile).sports.find((x) => x.id === w.sport); return l ? `${w.sport === 'crossfit' ? 'CROSSFIT' : 'HYROX'} LV.${l.level}` : ''; }, [ws, w, profile]);
+  const src = useMemo(() => (img ? prepare(img, bw) : null), [img, bw]);
+  const H = RATIOS.find((r) => r.k === ratio)!.h;
+  const sticker = mode === 'sticker';
 
   useEffect(() => {
-    if (!w || !canvasRef.current) return;
+    if (!w || !viewRef.current) return;
     let alive = true;
-    draw(canvasRef.current, w, img, o, st, tpl, titleById(profile.title)?.name, lvText).then(() => { if (alive) setPreview(canvasRef.current!.toDataURL('image/jpeg', 0.8)); });
+    const work = workRef.current || (workRef.current = document.createElement('canvas'));
+    const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone };
+    draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tpl, look, titleById(profile.title)?.name, lvText).then(() => {
+      if (!alive || !viewRef.current) return;
+      const view = viewRef.current;
+      if (sticker) { stickerize(work, view, o.logo, o.date ? w.date.replace(/-/g, '.') : '', color); return; }
+      view.width = work.width; view.height = work.height;
+      view.getContext('2d')!.drawImage(work, 0, 0);
+    });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w?.id, w?.result, img, o, st, tpl, profile.title, lvText]);
+  }, [w?.id, w?.result, src, o, st, tpl, profile.title, lvText, H, sticker, color, zoom, pan, tone]);
 
+  const resetPhoto = () => { setZoom(1); setPan({ x: 0, y: 0 }); setTone(0); };
   const onPhoto = (f: File) => {
     const url = URL.createObjectURL(f);
     const im = new Image();
-    im.onload = () => setImg(im);
+    im.onload = () => { setImg(im); resetPhoto(); setMode('photo'); };
     im.src = url;
   };
 
-  const blob = () => new Promise<Blob>((res) => canvasRef.current!.toBlob((b) => res(b!), 'image/jpeg', 0.92));
-  const fileName = () => `zone5-${w!.date}.jpg`;
+  // 미리보기를 끌면 사진 이동, 두 손가락으로 벌리면 확대
+  const clampPan = (x: number, y: number, z = zoom) => { if (!src) return { x: 0, y: 0 }; const p = place(src, H, z, x, y); return { x: p.cx, y: p.cy }; };
+  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!src || sticker) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) { const [a, b] = [...pointers.current.values()]; pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom }; }
+  };
+  const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev || !src) return;
+    const scale = W / e.currentTarget.getBoundingClientRect().width;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size >= 2 && pinch.current) {
+      const [a, b] = [...pointers.current.values()];
+      const z = Math.max(1, Math.min(4, pinch.current.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.d));
+      setZoom(z); setPan((p) => clampPan(p.x, p.y, z));
+    } else if (pointers.current.size === 1) {
+      const dx = (e.clientX - prev.x) * scale, dy = (e.clientY - prev.y) * scale;
+      setPan((p) => clampPan(p.x + dx, p.y + dy));
+    }
+  };
+  const onUp = (e: React.PointerEvent<HTMLCanvasElement>) => { pointers.current.delete(e.pointerId); if (pointers.current.size < 2) pinch.current = null; };
+
+  const type = sticker ? 'image/png' : 'image/jpeg';
+  const blob = () => new Promise<Blob>((res) => viewRef.current!.toBlob((b) => res(b!), type, 0.92));
+  const fileName = () => `zone5-${w!.date}${sticker ? '-sticker.png' : '.jpg'}`;
 
   const share = async () => {
-    const file = new File([await blob()], fileName(), { type: 'image/jpeg' });
+    const file = new File([await blob()], fileName(), { type });
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file] }); } catch { /* 취소 */ }
     } else { download(file); toast('이미지를 저장했어요. 인스타 스토리에서 올려 주세요'); }
@@ -195,9 +348,21 @@ export function Share({ id }: { id: number }) {
     const a = document.createElement('a'); a.href = url; a.download = fileName(); a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
+  const copySticker = async () => {
+    try {
+      if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('no clipboard');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob() })]);
+      toast('복사했어요. 인스타 스토리 글자 칸을 길게 눌러 붙여넣기');
+    } catch {
+      await download();
+      toast('복사가 안 되는 브라우저라 저장했어요. 인스타 스토리 스티커 → 사진에서 골라 주세요');
+    }
+  };
 
   if (!ws) return <main className="screen" />;
   if (!w) return <main className="screen"><h1 className="h1">공유</h1><div className="empty">공유할 기록이 아직 없어요.<a href="#/record" className="btn btn-primary" style={{ width: '100%' }}>운동 기록하기</a></div></main>;
+
+  const checker = 'repeating-conic-gradient(#1c1c1c 0% 25%, #111 0% 50%) 0 0 / 20px 20px';
 
   return (
     <main className="screen">
@@ -210,24 +375,84 @@ export function Share({ id }: { id: number }) {
           {sorted.slice(0, 8).map((x) => <button key={x.id} type="button" className="chip" style={{ whiteSpace: 'nowrap' }} aria-pressed={x.id === w.id} onClick={() => go('share?id=' + x.id)}>{x.name}</button>)}
         </div>
       )}
-      <canvas ref={canvasRef} hidden />
-      <div style={{ position: 'relative', width: '100%', maxWidth: 300, alignSelf: 'center', aspectRatio: '9 / 16', borderRadius: 14, overflow: 'hidden', background: '#111', border: '1px solid var(--line2)' }}>
-        {preview && <img src={preview} alt="공유 카드 미리보기" style={{ width: '100%', height: '100%', display: 'block' }} />}
+      <div className="seg" role="group" aria-label="만들 것">
+        <button type="button" aria-pressed={!sticker} onClick={() => setMode('photo')}>사진 카드</button>
+        <button type="button" aria-pressed={sticker} onClick={() => setMode('sticker')}>투명 스티커</button>
       </div>
-      <div className="grid2">
-        <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{img ? '사진 바꾸기' : '내 사진 넣기'}</button>
-        <button type="button" className="btn" disabled={!img} onClick={() => setImg(null)}>사진 빼기</button>
+      {!sticker && (
+        <div className="seg" role="group" aria-label="비율">
+          {RATIOS.map((r) => <button key={r.k} type="button" aria-pressed={ratio === r.k} onClick={() => { setRatio(r.k); setPan({ x: 0, y: 0 }); }}>{r.label}</button>)}
+        </div>
+      )}
+
+      <div style={{ width: '100%', maxWidth: sticker ? 320 : ratio === '9:16' ? 300 : 340, alignSelf: 'center', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line2)', background: sticker ? checker : '#111', padding: sticker ? 16 : 0, boxSizing: 'border-box' }}>
+        <canvas
+          ref={viewRef}
+          aria-label="공유 카드 미리보기"
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+          style={{ width: '100%', height: 'auto', display: 'block', touchAction: src && !sticker ? 'none' : 'auto', cursor: src && !sticker ? 'grab' : 'default' }}
+        />
       </div>
+
+      {sticker ? (
+        <span className="small muted">배경 없는 스티커예요. 인스타 스토리에서 내 사진을 고른 뒤 ① 복사했으면 글자 칸을 길게 눌러 붙여넣기, ② 저장했으면 스티커 → 사진에서 골라요.</span>
+      ) : (
+        <>
+          <div className="grid3">
+            <button type="button" className="btn" onClick={() => camRef.current?.click()}>사진 찍기</button>
+            <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{img ? '사진 바꾸기' : '갤러리'}</button>
+            <button type="button" className="btn" disabled={!img} onClick={() => { setImg(null); resetPhoto(); }}>사진 빼기</button>
+          </div>
+          {img && (
+            <section className="col" style={{ gap: 10 }}>
+              <span className="small muted">미리보기를 끌어서 위치를, 두 손가락으로 크기를 맞춰요.</span>
+              <label className="label">크기
+                <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => { const z = +e.target.value; setZoom(z); setPan((p) => clampPan(p.x, p.y, z)); }} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY }} />
+              </label>
+              <label className="label">{color === 'black' ? '사진 밝게' : '사진 어둡게'}
+                <input type="range" min={0} max={0.7} step={0.01} value={tone} onChange={(e) => setTone(+e.target.value)} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY }} />
+              </label>
+              <div className="chips">
+                <button type="button" className="chip" aria-pressed={bw} onClick={() => setBw(!bw)}>흑백</button>
+                <button type="button" className="chip" onClick={resetPhoto}>처음대로</button>
+              </div>
+            </section>
+          )}
+        </>
+      )}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ''; }} />
+      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ''; }} />
+
       <div className="seg" role="group" aria-label="템플릿">
         {TPLS.map((t) => <button key={t.k} type="button" aria-pressed={tpl === t.k} onClick={() => setTpl(t.k)}>{t.label}</button>)}
+      </div>
+      <div className="between">
+        <span className="small muted">글자 색</span>
+        <div className="row" style={{ gap: 10 }}>
+          {COLORS.map((c) => (
+            <button key={c.k} type="button" aria-label={c.label} aria-pressed={color === c.k} onClick={() => setColor(c.k)}
+              style={{ width: 36, height: 36, borderRadius: 999, background: c.sw, border: color === c.k ? '3px solid var(--text)' : '1px solid var(--line2)', outline: color === c.k ? '2px solid #000' : 'none', outlineOffset: -5 }} />
+          ))}
+        </div>
       </div>
       <section className="col" style={{ gap: 8 }}>
         <span className="small muted">기본은 WOD와 기록만. 더 넣고 싶은 것만 골라요.</span>
         <div className="chips">{OPTS.filter((x) => x.k !== 'pr' || w.pr).map((x) => <button key={x.k} type="button" className="chip" aria-pressed={o[x.k]} onClick={() => setO({ ...o, [x.k]: !o[x.k] })}>{x.label}</button>)}</div>
       </section>
-      <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={share}>인스타에 공유하기</button>
-      <button type="button" className="btn btn-ghost" onClick={() => download()}>이미지로 저장</button>
+      {sticker ? (
+        <>
+          <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={copySticker}>스티커 복사</button>
+          <div className="grid2">
+            <button type="button" className="btn" onClick={() => download()}>PNG로 저장</button>
+            <button type="button" className="btn" onClick={share}>다른 앱으로</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={share}>인스타에 공유하기</button>
+          <button type="button" className="btn btn-ghost" onClick={() => download()}>이미지로 저장</button>
+        </>
+      )}
     </main>
   );
 }
