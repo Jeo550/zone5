@@ -4,6 +4,7 @@ import { useLive, useSession, go } from '../App';
 import { useMemo } from 'react';
 import { levels } from '../lib/level';
 import { LevelCard } from '../Level';
+import { FEATURES } from '../lib/features';
 import { MissionList } from './Titles';
 import { BENCHMARKS } from '../lib/benchmarks';
 import { displayResult, isBetter, labelDate } from '../lib/util';
@@ -34,8 +35,8 @@ export function CrossFit() {
         <h1 className="display" style={{ fontSize: 40, margin: 0 }}>CROSSFIT</h1>
         <span className="small muted">{cf.length}회 기록</span>
       </div>
-      <LevelCard s={lv.sports.find((x) => x.id === 'crossfit')!} />
-      <MissionList p="week" ws={all} sport="crossfit" />
+      {FEATURES.levels && <LevelCard s={lv.sports.find((x) => x.id === 'crossfit')!} />}
+      {FEATURES.missions && <MissionList p="week" ws={all} sport="crossfit" />}
       <div className="grid2">
         <a href="#/record?s=crossfit" className="btn btn-primary">+ 기록하기</a>
         <a href="#/timer" className="btn">⏱ 타이머</a>

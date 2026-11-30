@@ -3,6 +3,7 @@ import { BENCHMARKS, findBench } from './benchmarks';
 import { findMove } from './movements';
 import { scoreOf, weekStart } from './util';
 import { compareAll } from './norms';
+import { FEATURES } from './features';
 
 // 수식어(칭호)와 미션. 서버 없이 기록에서 바로 계산한다.
 
@@ -10,6 +11,7 @@ export type Tier = 'b' | 's' | 'g' | 'p' | 'l';
 export const TIER_NAME: Record<Tier, string> = { b: '브론즈', s: '실버', g: '골드', p: '플래티넘', l: '레전드' };
 export type Cat = '꾸준함' | '벤치마크' | '근력' | '역도' | '체조' | '엔진' | '볼륨' | '하이록스' | '평균 비교' | '미션' | '히든';
 export const CATS: Cat[] = ['꾸준함', '벤치마크', '근력', '역도', '체조', '엔진', '볼륨', '하이록스', '평균 비교', '미션', '히든'];
+export const shownCats = (): Cat[] => (FEATURES.missions ? CATS : CATS.filter((c) => c !== '미션'));
 
 export interface Title { id: string; name: string; cat: Cat; tier: Tier; desc: string; hidden?: boolean; test: (s: Stats) => boolean; prog?: (s: Stats) => [number, number] }
 
@@ -109,7 +111,7 @@ export function stats(ws: Workout[], p: Profile): Stats {
   s.top = cmp.length ? Math.min(...cmp.map((c) => c.top)) : 0;
   s.topCount25 = cmp.filter((c) => c.top <= 25).length;
   s.aboveAll = cmp.length >= 4 && cmp.every((c) => c.better);
-  const m = missionHistory(ws);
+  const m = FEATURES.missions ? missionHistory(ws) : { weeks: 0, months: 0, seasons: 0 };
   s.missionWeeks = m.weeks; s.missionMonths = m.months; s.missionSeasons = m.seasons;
   return s;
 }
@@ -284,7 +286,8 @@ H('fran10', 'Fran 중독', 'g', 'Fran 10번 기록', (s) => (s.bench.fran?.done 
 H('allround', '육각형', 'p', '근력·역도·체조·엔진 동작을 모두 각각 5번 이상', (s) => ['back-squat', 'snatch', 'pull-up', 'run'].every((k) => (s.reps[k] || 0) + (s.dist[k] ? 5 : 0) >= 5));
 H('zero', '시작이 반', 'b', '앱을 깔고 첫 기록', (s) => s.total >= 1);
 
-export const TITLES = T;
+// 미션을 끄면 미션 수식어도 숨긴다
+export const TITLES = FEATURES.missions ? T : T.filter((t) => t.cat !== '미션');
 
 // 성별 보정: 벤치마크·하이록스 기준은 남자 값, 여자는 BENCH_ELITE 비율로
 let curGender: 'm' | 'f' = 'm';
@@ -295,7 +298,7 @@ export function earnedTitles(ws: Workout[], p: Profile): { s: Stats; earned: Set
   curGender = p.gender;
   const s = stats(ws, p);
   const earned = new Set<string>();
-  for (const t of T) { try { if (t.test(s)) earned.add(t.id); } catch { /* ignore */ } }
+  for (const t of TITLES) { try { if (t.test(s)) earned.add(t.id); } catch { /* ignore */ } }
   return { s, earned };
 }
 export const titleById = (id?: string) => (id ? T.find((t) => t.id === id) : undefined);

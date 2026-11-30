@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { InstallCard } from '../Install';
 import { levels, saveSeenLevels, seenLevels } from '../lib/level';
 import { LevelUp, XpBar } from '../Level';
+import { FEATURES } from '../lib/features';
 import { earnedTitles, missionsFor, periodKey, titleById, type SportId } from '../lib/titles';
 import { Avatar } from '../Avatar';
 import { TitleBadge, markSeen, seenTitles } from './Titles';
@@ -32,11 +33,11 @@ export function Home() {
   const plans = useLive(() => db.plans.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Plan[]);
   const sorted = [...ws].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
   const t = today();
-  const lv = useMemo(() => levels(ws, profile), [ws, profile]);
+  const lv = useMemo(() => levels(FEATURES.levels ? ws : [], profile), [ws, profile]);
   // 레벨업 축하: 마지막으로 본 레벨보다 오르면 한 번 보여 준다
   const [upTick, setUpTick] = useState(0);
   const up = useMemo(() => {
-    if (!ws.length) return [];
+    if (!FEATURES.levels || !ws.length) return [];
     const seen = seenLevels(profile.id!), cur: Record<string, number> = Object.fromEntries([...lv.sports, lv.total].map((s) => [s.id, s.level]));
     if (!seen) { saveSeenLevels(profile.id!, cur); return []; }
     return [...lv.sports, lv.total].filter((s) => s.level > (seen[s.id] || 1)).map((s) => ({ ko: s.ko === '선수' ? '선수 레벨' : s.ko, level: s.level }));
@@ -60,7 +61,7 @@ export function Home() {
         <Avatar p={profile} size={48} />
         <div className="col" style={{ gap: 2, minWidth: 0 }}>
           <span className="small muted">{labelDate(t)}</span>
-          <h1 className="h1">{profile.name} {ws.length > 0 && <span className="num" style={{ fontSize: 16, color: 'var(--accent-text)', verticalAlign: 'middle' }}>LV.{lv.total.level}</span>}</h1>
+          <h1 className="h1">{profile.name} {FEATURES.levels && ws.length > 0 && <span className="num" style={{ fontSize: 16, color: 'var(--accent-text)', verticalAlign: 'middle' }}>LV.{lv.total.level}</span>}</h1>
           {titleById(profile.title) && <span><TitleBadge t={titleById(profile.title)!} size="s" /></span>}
         </div>
         </a>
@@ -69,7 +70,7 @@ export function Home() {
 
       <InstallCard />
 
-      {ws.length > 0 && (() => {
+      {ws.length > 0 && (FEATURES.levels || FEATURES.missions) && (() => {
         const { earned } = earnedTitles(ws, profile), seen = seenTitles(profile.id!);
         if (!seen) markSeen(profile.id!, earned);
         const fresh = seen ? [...earned].filter((id) => !seen.has(id)) : [];
@@ -88,6 +89,18 @@ export function Home() {
               );
             })}
             {fresh.length > 0 && <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}><span className="pr">NEW</span>{fresh.slice(0, 3).map((id) => <TitleBadge key={id} t={titleById(id)!} size="s" />)}{fresh.length > 3 && <span className="small muted">외 {fresh.length - 3}개</span>}</span>}
+          </a>
+        );
+      })()}
+      {ws.length > 0 && !FEATURES.levels && !FEATURES.missions && (() => {
+        const { earned } = earnedTitles(ws, profile), seen = seenTitles(profile.id!);
+        if (!seen) markSeen(profile.id!, earned);
+        const fresh = seen ? [...earned].filter((id) => !seen.has(id)) : [];
+        if (!fresh.length) return null;
+        return (
+          <a href="#/titles" className="card col" style={{ gap: 8, textDecoration: 'none', border: '1px solid var(--accent-line)' }}>
+            <div className="between"><span style={{ fontWeight: 700 }}>새 수식어를 얻었어요</span><span className="muted">›</span></div>
+            <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}><span className="pr">NEW</span>{fresh.slice(0, 3).map((id) => <TitleBadge key={id} t={titleById(id)!} size="s" />)}{fresh.length > 3 && <span className="small muted">외 {fresh.length - 3}개</span>}</span>
           </a>
         );
       })()}

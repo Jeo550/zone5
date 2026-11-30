@@ -4,6 +4,7 @@ import { useLive, useSession, go } from '../App';
 import { useMemo } from 'react';
 import { levels } from '../lib/level';
 import { LevelCard } from '../Level';
+import { FEATURES } from '../lib/features';
 import { MissionList } from './Titles';
 import { today } from '../lib/util';
 import { WorkoutRow } from './Home';
@@ -80,8 +81,8 @@ export function Hyrox() {
         <h1 className="display" style={{ fontSize: 40, margin: 0 }}>HYROX</h1>
         <span className="small muted">{hx.length}회 기록</span>
       </div>
-      <LevelCard s={lv.sports.find((x) => x.id === 'hyrox')!} />
-      <MissionList p="week" ws={all} sport="hyrox" />
+      {FEATURES.levels && <LevelCard s={lv.sports.find((x) => x.id === 'hyrox')!} />}
+      {FEATURES.missions && <MissionList p="week" ws={all} sport="hyrox" />}
       <div className="grid2">
         <a href="#/hyrox-race" className="btn btn-primary">⏱ 레이스 스톱워치</a>
         <a href="#/record?s=hyrox" className="btn">+ 기록하기</a>
