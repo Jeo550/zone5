@@ -162,8 +162,18 @@ export function fmtMinutes(min: number): string {
   return h + ':' + String(m).padStart(2, '0');
 }
 
-export function moveText(mv: { name: string; kind: string; amount: string; kg?: string }): string {
+// 동작 이름은 영어로 표시 (2026-12-01 Jay). 예전 기록에 한글 이름이 저장돼 있어도 key로 영어 이름을 찾아 씀
+export function moveName(mv: { key?: string; name: string }): string { return (mv.key && findMove(mv.key)?.en) || mv.name; }
+
+// 예전에 '데드리프트 1RM'처럼 한글 동작 이름으로 저장된 기록 이름도 영어로 보여 줌
+export function wodName(w: { name: string; format?: string; moves?: { key: string }[] }): string {
+  let n = w.name || w.format || '';
+  for (const m of w.moves || []) { const d = findMove(m.key); if (d && d.ko && n.includes(d.ko)) n = n.replace(d.ko, d.en); }
+  return n;
+}
+
+export function moveText(mv: { key?: string; name: string; kind: string; amount: string; kg?: string }): string {
   const unit = mv.kind === 'd' ? 'm' : mv.kind === 'c' ? 'cal' : '';
   const amt = /^\d+$/.test(mv.amount) ? mv.amount + unit : mv.amount;
-  return mv.name + (mv.kg ? ' ' + mv.kg + 'lb' : '') + (amt ? ' · ' + amt : '');
+  return moveName(mv) + (mv.kg ? ' ' + mv.kg + 'lb' : '') + (amt ? ' · ' + amt : '');
 }

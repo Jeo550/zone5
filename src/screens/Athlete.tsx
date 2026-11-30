@@ -75,7 +75,7 @@ export function AthleteCard() {
               const lift = (cur.d === '근력' || cur.d === '역도') && isLoadMove(it.key);
               return (
                 <div key={it.key} className="col" style={{ gap: 3, cursor: lift ? 'pointer' : undefined }} role={lift ? 'button' : undefined} tabIndex={lift ? 0 : undefined} aria-expanded={lift ? openLift === it.key : undefined} onClick={lift ? () => setOpenLift(openLift === it.key ? null : it.key) : undefined}>
-                  <div className="between"><span className="small" style={{ fontWeight: 700 }}>{findMove(it.key)?.ko || it.name}{strong && <span className="tag" style={{ marginLeft: 6 }}>센 동작</span>}{weak && <span className="pr" style={{ marginLeft: 6 }}>약한 동작</span>}</span><span className="num small">{it.score}</span></div>
+                  <div className="between"><span className="small" style={{ fontWeight: 700 }}>{findMove(it.key)?.en || it.name}{strong && <span className="tag" style={{ marginLeft: 6 }}>센 동작</span>}{weak && <span className="pr" style={{ marginLeft: 6 }}>약한 동작</span>}</span><span className="num small">{it.score}</span></div>
                   <span style={{ height: 4, background: 'var(--line)', borderRadius: 2, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: it.score + '%', background: weak ? 'var(--accent-line)' : 'var(--text2)' }} /></span>
                   <span className="small muted" style={{ fontSize: 11 }}>{it.note}</span>
                   {lift && <span className="small" style={{ fontSize: 11, color: 'var(--accent-text)', fontWeight: 700 }}>{openLift === it.key ? '닫기' : '성장 그래프 보기 ›'}</span>}
@@ -184,7 +184,7 @@ function OneRmCard({ ws }: { ws: Workout[] }) {
           {lifts.map(({ l, b }) => (
             <div key={l.key} className="between" style={{ minHeight: 44, borderBottom: '1px solid var(--line)' }}>
               <span className="col" style={{ gap: 0 }}>
-                <span style={{ fontWeight: 700 }}>{findMove(l.key)?.ko || l.name}</span>
+                <span style={{ fontWeight: 700 }}>{findMove(l.key)?.en || l.name}</span>
                 {!b!.est && hint(l.key) && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700, fontSize: 11 }}>1RM이 늘었을 것 같아요. 다시 재보세요</span>}
               </span>
               <span className="num"><b style={{ fontSize: 20 }}>{b!.v}</b><span className="muted" style={{ fontSize: 12 }}>lb{b!.est ? ' 추정' : ''}</span></span>

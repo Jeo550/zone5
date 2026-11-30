@@ -9,11 +9,11 @@ import { FEATURES } from './features';
 export type Domain = '근력' | '역도' | '체조' | '엔진' | '근지구력' | '하이록스';
 export const DOMAINS: Domain[] = (['근력', '역도', '체조', '엔진', '근지구력', '하이록스'] as Domain[]).filter((d) => FEATURES.hyrox || d !== '하이록스');
 export const DOMAIN_DESC: Record<Domain, string> = {
-  근력: '스쿼트·데드리프트·프레스 같은 최대 근력',
-  역도: '스내치·클린·저크 같은 바벨 기술과 파워',
-  체조: '풀업·HSPU·머슬업·T2B·더블 언더 같은 맨몸 기술',
-  엔진: '러닝·로잉·스키·바이크 같은 심폐 지구력',
-  근지구력: '월볼·버피·KB 스윙 같은 고반복 메트콘',
+  근력: 'Squat·Deadlift·Press 같은 최대 근력',
+  역도: 'Snatch·Clean·Jerk 같은 바벨 기술과 파워',
+  체조: 'Pull-up·HSPU·Muscle-up·T2B·Double Under 같은 맨몸 기술',
+  엔진: 'Run·Row·Ski·Bike 같은 심폐 지구력',
+  근지구력: 'Wall Ball·Burpee·KB Swing 같은 고반복 메트콘',
   하이록스: '슬레드·캐리·런지 등 하이록스 스테이션'
 };
 
@@ -108,7 +108,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
     const rounds = w.format === 'AMRAP' ? Math.max(1, Number((w.result.match(/^\d+/) || ['1'])[0])) : (w.sets || 1);
     for (const m of w.moves) {
       const domain = DOMAIN_OF[m.key]; if (!domain) continue;
-      const a = get(m.key, m.name, domain); a.count++;
+      const a = get(m.key, findMove(m.key)?.en || m.name, domain); a.count++;
       const lb = maxLb(m.kg); if (lb > a.lb) a.lb = lb;
       const n = repsOf(m.amount) * rounds;
       if ((m.kind === 'd' || m.kind === 'c') && n > a.vol) a.vol = n;
@@ -117,7 +117,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
     // 근력 기록(1RM 등): 이름에 동작명이 들어간 경우
     if (w.format === '근력' && w.result) {
       const mv = w.moves[0] && findMove(w.moves[0].key);
-      if (mv && DOMAIN_OF[mv.key]) { const a = get(mv.key, mv.ko, DOMAIN_OF[mv.key]); const v = maxLb(w.result); if (v > a.lb) a.lb = v; }
+      if (mv && DOMAIN_OF[mv.key]) { const a = get(mv.key, mv.en, DOMAIN_OF[mv.key]); const v = maxLb(w.result); if (v > a.lb) a.lb = v; }
     }
     // 일반 와드 결과(시간·라운드): 비중 20% 이상인 영역에 "와드 페이스" 점수
     const b = findBench(w.name);
@@ -208,10 +208,10 @@ function pickType({ sc, sorted, overall, total, shortB, longB }: { sc: (d: Domai
   if (shortB !== null && longB !== null && longB - shortB > 15) return { name: '디젤', en: 'Diesel', desc: '시작은 조용하지만 끝까지 같은 속도로 가는 타입. Murph 같은 긴 WOD에 강해요.' };
   const byTop: Record<Domain, AthleteType> = {
     근력: sc('엔진') >= 0 && sc('엔진') < 40 ? { name: '그라인더', en: 'Grinder', desc: '힘은 넘치지만 심폐가 숙제. 무거운 WOD를 묵묵히 갈아내는 타입.' } : { name: '파워리프터형', en: 'Powerlifter', desc: '스쿼트·데드 같은 최대 근력이 무기예요.' },
-    역도: { name: '바벨 장인', en: 'Barbell Technician', desc: '스내치·클린 기술이 좋아요. 역도가 들어간 WOD에서 차이를 벌려요.' },
-    체조: { name: '짐내스트', en: 'Gymnast', desc: '풀업·머슬업·HSPU 같은 체조 기술이 강점이에요.' },
-    엔진: { name: '엔진형', en: 'Engine', desc: '심폐 지구력이 무기. 러닝·로잉이 들어가면 앞서 나가요.' },
-    근지구력: { name: '메트콘 머신', en: 'Metcon Machine', desc: '월볼·버피 같은 고반복을 쉬지 않고 이어 가는 타입.' },
+    역도: { name: '바벨 장인', en: 'Barbell Technician', desc: 'Snatch·Clean 기술이 좋아요. 역도가 들어간 WOD에서 차이를 벌려요.' },
+    체조: { name: '짐내스트', en: 'Gymnast', desc: 'Pull-up·Muscle-up·HSPU 같은 체조 기술이 강점이에요.' },
+    엔진: { name: '엔진형', en: 'Engine', desc: '심폐 지구력이 무기. Run·Row가 들어가면 앞서 나가요.' },
+    근지구력: { name: '메트콘 머신', en: 'Metcon Machine', desc: 'Wall Ball·Burpee 같은 고반복을 쉬지 않고 이어 가는 타입.' },
     하이록스: { name: '스테이션 킬러', en: 'Station Killer', desc: '슬레드·캐리 같은 하이록스 스테이션에 강해요.' }
   };
   return byTop[top.d];

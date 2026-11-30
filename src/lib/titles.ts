@@ -175,65 +175,65 @@ add({ id: 'bm-all', name: '벤치마크 올클', cat: '벤치마크', tier: 'l',
 // 근력·역도 (lb)
 const LIFTS: [string, string, Cat, number[]][] = [
   ['back-squat', '백 스쿼트', '근력', [135, 185, 225, 275, 315, 365, 405, 495]],
-  ['front-squat', '프론트 스쿼트', '근력', [135, 185, 225, 275, 315, 365]],
-  ['deadlift', '데드리프트', '근력', [185, 225, 315, 365, 405, 495, 585]],
-  ['bench-press', '벤치 프레스', '근력', [95, 135, 185, 225, 275, 315]],
-  ['strict-press', '스트릭트 프레스', '근력', [65, 95, 115, 135, 155, 185]],
-  ['push-press', '푸시 프레스', '근력', [95, 135, 185, 225]],
-  ['overhead-squat', '오버헤드 스쿼트', '역도', [95, 135, 185, 225]],
-  ['snatch', '스내치', '역도', [65, 95, 135, 165, 185, 225]],
-  ['power-snatch', '파워 스내치', '역도', [95, 135, 165, 185]],
-  ['clean', '클린', '역도', [95, 135, 185, 225, 275, 315]],
-  ['power-clean', '파워 클린', '역도', [135, 185, 225, 275]],
-  ['clean-jerk', '클린 앤 저크', '역도', [95, 135, 185, 225, 255, 295]],
-  ['push-jerk', '푸시 저크', '역도', [135, 185, 225, 275]]
+  ['front-squat', 'Front Squat', '근력', [135, 185, 225, 275, 315, 365]],
+  ['deadlift', 'Deadlift', '근력', [185, 225, 315, 365, 405, 495, 585]],
+  ['bench-press', 'Bench Press', '근력', [95, 135, 185, 225, 275, 315]],
+  ['strict-press', 'Strict Press', '근력', [65, 95, 115, 135, 155, 185]],
+  ['push-press', 'Push Press', '근력', [95, 135, 185, 225]],
+  ['overhead-squat', 'Overhead Squat', '역도', [95, 135, 185, 225]],
+  ['snatch', 'Snatch', '역도', [65, 95, 135, 165, 185, 225]],
+  ['power-snatch', 'Power Snatch', '역도', [95, 135, 165, 185]],
+  ['clean', 'Clean', '역도', [95, 135, 185, 225, 275, 315]],
+  ['power-clean', 'Power Clean', '역도', [135, 185, 225, 275]],
+  ['clean-jerk', 'Clean & Jerk', '역도', [95, 135, 185, 225, 255, 295]],
+  ['push-jerk', 'Push Jerk', '역도', [135, 185, 225, 275]]
 ];
-for (const [k, ko, cat, steps] of LIFTS) series(`lift-${k}`, cat, steps, steps.map((v) => `${ko} ${v}`), (v) => `${ko} 1RM ${v}lb 이상`, (s) => s.lift[k] || 0);
-series('total-club', '근력', [600, 800, 1000, 1200, 1500], ['600 클럽', '800 클럽', '1000lb 클럽', '1200lb 클럽', '1500lb 클럽'], (v) => `백 스쿼트 + 데드리프트 + 벤치 합계 ${v}lb`, (s) => (s.lift['back-squat'] || 0) + (s.lift.deadlift || 0) + (s.lift['bench-press'] || 0));
-const LIFT_KO: Record<string, string> = Object.fromEntries(LIFTS.map(([k, ko]) => [k, ko]));
+for (const [k, , cat, steps] of LIFTS) { const en = findMove(k)?.en || k; series(`lift-${k}`, cat, steps, steps.map((v) => `${en} ${v}`), (v) => `${en} 1RM ${v}lb 이상`, (s) => s.lift[k] || 0); }
+series('total-club', '근력', [600, 800, 1000, 1200, 1500], ['600 클럽', '800 클럽', '1000lb 클럽', '1200lb 클럽', '1500lb 클럽'], (v) => `Back Squat + Deadlift + Bench 합계 ${v}lb`, (s) => (s.lift['back-squat'] || 0) + (s.lift.deadlift || 0) + (s.lift['bench-press'] || 0));
+const LIFT_KO: Record<string, string> = Object.fromEntries(LIFTS.map(([k]) => [k, findMove(k)?.en || k]));
 const BW: [string, string, Cat, number, Tier][] = [
-  ['back-squat', '보디웨이트 스쿼트', '근력', 1, 'b'], ['back-squat', '1.5배 스쿼터', '근력', 1.5, 'g'], ['back-squat', '더블 보디웨이트 스쿼트', '근력', 2, 'l'],
-  ['deadlift', '더블 보디웨이트 데드', '근력', 2, 'g'], ['deadlift', '2.5배 데드리프터', '근력', 2.5, 'l'],
+  ['back-squat', '보디웨이트 Squat', '근력', 1, 'b'], ['back-squat', '1.5배 Squatter', '근력', 1.5, 'g'], ['back-squat', '더블 보디웨이트 Squat', '근력', 2, 'l'],
+  ['deadlift', '더블 보디웨이트 Deadlift', '근력', 2, 'g'], ['deadlift', '2.5배 Deadlifter', '근력', 2.5, 'l'],
   ['bench-press', '보디웨이트 벤치', '근력', 1, 'g'], ['bench-press', '1.5배 벤치', '근력', 1.5, 'l'],
   ['strict-press', '보디웨이트 프레스', '근력', 1, 'l'], ['strict-press', '0.75배 프레스', '근력', 0.75, 'g'],
-  ['snatch', '보디웨이트 스내치', '역도', 1, 'p'], ['clean-jerk', '보디웨이트 클린앤저크', '역도', 1, 'g'], ['clean-jerk', '1.25배 클린앤저크', '역도', 1.25, 'p']
+  ['snatch', '보디웨이트 Snatch', '역도', 1, 'p'], ['clean-jerk', '보디웨이트 Clean & Jerk', '역도', 1, 'g'], ['clean-jerk', '1.25배 Clean & Jerk', '역도', 1.25, 'p']
 ];
 for (const [k, name, cat, x, tier] of BW) add({ id: `bw-${k}-${x}`, name, cat, tier, desc: `${LIFT_KO[k]} 1RM이 체중의 ${x}배 (체중 입력 필요)`, test: (s) => !!s.bw && (s.lift[k] || 0) >= s.bw * x });
 series('tonnage', '볼륨', [10000, 50000, 100000, 500000, 1000000], ['1만 lb', '5만 lb', '10만 lb', '50만 lb', '밀리언 파운더'], (v) => `누적으로 든 무게 ${n(v)}lb`, (s) => s.tonnage);
 
 // 체조
-const FIRSTS: [string, string, Tier][] = [['pull-up', '첫 풀업', 'b'], ['chest-to-bar', '첫 C2B', 's'], ['toes-to-bar', '첫 T2B', 's'], ['handstand-push-up', '첫 HSPU', 's'], ['handstand-walk', '첫 핸드스탠드 워크', 'g'], ['muscle-up', '첫 링 머슬업', 'g'], ['bar-muscle-up', '첫 바 머슬업', 'g'], ['rope-climb', '첫 로프 클라임', 's'], ['pistol', '첫 피스톨', 's'], ['double-under', '첫 더블 언더', 'b'], ['ring-dip', '첫 링 딥', 's']];
+const FIRSTS: [string, string, Tier][] = [['pull-up', '첫 Pull-up', 'b'], ['chest-to-bar', '첫 C2B', 's'], ['toes-to-bar', '첫 T2B', 's'], ['handstand-push-up', '첫 HSPU', 's'], ['handstand-walk', '첫 Handstand Walk', 'g'], ['muscle-up', '첫 링 Muscle-up', 'g'], ['bar-muscle-up', '첫 Bar Muscle-up', 'g'], ['rope-climb', '첫 Rope Climb', 's'], ['pistol', '첫 피스톨', 's'], ['double-under', '첫 Double Under', 'b'], ['ring-dip', '첫 Ring Dip', 's']];
 for (const [k, name, tier] of FIRSTS) add({ id: `first-${k}`, name, cat: '체조', tier, desc: `${name.slice(2)} 기록하기`, test: (s) => s.moves.has(k) });
 const ONE: [string, string, number[], string[]][] = [
-  ['pull-up', '풀업', [50, 100, 200], ['풀업 50', '풀업 센추리온', '풀업 200']],
-  ['double-under', '더블 언더', [100, 300, 500], ['줄넘기 100', '더블언더 300', '줄넘기 마스터']],
+  ['pull-up', 'Pull-up', [50, 100, 200], ['Pull-up 50', 'Pull-up 센추리온', 'Pull-up 200']],
+  ['double-under', 'Double Under', [100, 300, 500], ['Jump Rope 100', 'Double Under 300', 'Jump Rope 마스터']],
   ['toes-to-bar', 'T2B', [50, 100], ['T2B 50', 'T2B 100']],
   ['handstand-push-up', 'HSPU', [30, 75], ['HSPU 30', 'HSPU 75']],
-  ['muscle-up', '머슬업', [10, 30], ['머슬업 10', '머슬업 30']],
-  ['bar-muscle-up', '바 머슬업', [10, 30], ['바 머슬업 10', '바 머슬업 30']],
-  ['rope-climb', '로프 클라임', [10, 20], ['로프 10', '스파이더맨']]
+  ['muscle-up', 'Muscle-up', [10, 30], ['Muscle-up 10', 'Muscle-up 30']],
+  ['bar-muscle-up', 'Bar Muscle-up', [10, 30], ['Bar Muscle-up 10', 'Bar Muscle-up 30']],
+  ['rope-climb', 'Rope Climb', [10, 20], ['Rope 10', '스파이더맨']]
 ];
 for (const [k, ko, steps, names] of ONE) series(`one-${k}`, '체조', steps, names, (v) => `한 번의 운동에서 ${ko} ${v}개`, (s) => s.oneMax[k] || 0);
 series('distinct', '체조', [10, 20, 35, 50], ['다재다능', '동작 수집가', '만능 선수', '동작 도감 완성'], (v) => `서로 다른 동작 ${v}개 해보기`, (s) => s.moves.size);
 
 // 엔진 (m, cal)
-series('run', '엔진', [10000, 42195, 100000, 300000, 500000], ['10K 러너', '마라토너', '100K 러너', '300K 러너', '로드 워리어'], (v) => `러닝 누적 ${n(v / 1000)}km`, (s) => s.dist.run || 0);
-series('row', '엔진', [10000, 42195, 100000, 500000], ['로잉 10K', '로잉 마라톤', '로잉 100K', '노 젓는 기계'], (v) => `로잉 누적 ${n(v / 1000)}km`, (s) => s.dist.row || 0);
-series('ski', '엔진', [10000, 42195, 100000], ['스키 10K', '스키 마라톤', '설원의 왕'], (v) => `스키에르그 누적 ${n(v / 1000)}km`, (s) => s.dist.skierg || 0);
-series('bike', '엔진', [500, 2000, 5000], ['바이크 500cal', '바이크 2000cal', '지옥의 바이크'], (v) => `어썰트·에코 바이크 누적 ${n(v)}cal`, (s) => (s.cal['assault-bike'] || 0) + (s.cal['echo-bike'] || 0));
-series('onerun', '엔진', [5000, 10000, 21097], ['한 번에 5K', '한 번에 10K', '하프 마라토너'], (v) => `한 번의 운동에서 ${n(v / 1000)}km 러닝`, (s) => s.oneDist.run || 0);
+series('run', '엔진', [10000, 42195, 100000, 300000, 500000], ['10K 러너', '마라토너', '100K 러너', '300K 러너', '로드 워리어'], (v) => `Run 누적 ${n(v / 1000)}km`, (s) => s.dist.run || 0);
+series('row', '엔진', [10000, 42195, 100000, 500000], ['Row 10K', 'Row 마라톤', 'Row 100K', '노 젓는 기계'], (v) => `Row 누적 ${n(v / 1000)}km`, (s) => s.dist.row || 0);
+series('ski', '엔진', [10000, 42195, 100000], ['Ski 10K', 'Ski 마라톤', '설원의 왕'], (v) => `SkiErg 누적 ${n(v / 1000)}km`, (s) => s.dist.skierg || 0);
+series('bike', '엔진', [500, 2000, 5000], ['Bike 500cal', 'Bike 2000cal', '지옥의 Bike'], (v) => `Assault·Echo Bike 누적 ${n(v)}cal`, (s) => (s.cal['assault-bike'] || 0) + (s.cal['echo-bike'] || 0));
+series('onerun', '엔진', [5000, 10000, 21097], ['한 번에 5K', '한 번에 10K', '하프 마라토너'], (v) => `한 번의 운동에서 ${n(v / 1000)}km Run`, (s) => s.oneDist.run || 0);
 
 // 볼륨 (누적 횟수)
 const VOL: [string, string, number[], string[]][] = [
-  ['wall-ball', '월볼', [1000, 5000, 10000, 30000], ['월볼 1000', '월볼 장인', '월볼 1만', '벽을 부수는 자']],
-  ['burpee', '버피', [500, 2000, 10000], ['버피 500', '버피 러버', '버피 1만']],
-  ['thruster', '스러스터', [500, 2000, 5000], ['스러스터 500', '스러스터 2000', '스러스터 마스터']],
-  ['kettlebell-swing', 'KB 스윙', [1000, 5000], ['스윙 1000', '스윙 머신']],
-  ['box-jump', '박스 점프', [1000, 5000], ['점프 1000', '캥거루']],
-  ['air-squat', '에어 스쿼트', [5000, 20000], ['스쿼트 5000', '하체 무한동력']],
-  ['push-up', '푸시업', [2000, 10000], ['푸시업 2000', '푸시업 1만']],
-  ['pull-up', '풀업', [1000, 5000, 10000], ['풀업 1000', '풀업 5000', '풀업 1만']],
-  ['double-under', '더블 언더', [5000, 20000], ['더블언더 5000', '줄넘기 2만']],
+  ['wall-ball', 'Wall Ball', [1000, 5000, 10000, 30000], ['Wall Ball 1000', 'Wall Ball 장인', 'Wall Ball 1만', '벽을 부수는 자']],
+  ['burpee', 'Burpee', [500, 2000, 10000], ['Burpee 500', 'Burpee 러버', 'Burpee 1만']],
+  ['thruster', 'Thruster', [500, 2000, 5000], ['Thruster 500', 'Thruster 2000', 'Thruster 마스터']],
+  ['kettlebell-swing', 'KB Swing', [1000, 5000], ['Swing 1000', 'Swing 머신']],
+  ['box-jump', 'Box Jump', [1000, 5000], ['Jump 1000', '캥거루']],
+  ['air-squat', 'Air Squat', [5000, 20000], ['Squat 5000', '하체 무한동력']],
+  ['push-up', 'Push-up', [2000, 10000], ['Push-up 2000', 'Push-up 1만']],
+  ['pull-up', 'Pull-up', [1000, 5000, 10000], ['Pull-up 1000', 'Pull-up 5000', 'Pull-up 1만']],
+  ['double-under', 'Double Under', [5000, 20000], ['Double Under 5000', 'Jump Rope 2만']],
   ['toes-to-bar', 'T2B', [1000, 5000], ['T2B 1000', '코어 철판']]
 ];
 for (const [k, ko, steps, names] of VOL) series(`vol-${k}`, '볼륨', steps, names, (v) => `${ko} 누적 ${n(v)}개`, (s) => s.reps[k] || 0);
@@ -280,7 +280,7 @@ H('scaled', '스케일도 실력', 'b', '스케일로 10번', (s) => s.scaled >=
 H('team', '팀 플레이어', 's', '2인 팀 WOD 5번', (s) => s.team >= 5);
 H('formats', '포맷 수집가', 's', 'For Time·AMRAP·EMOM·Tabata·근력 모두 해보기', (s) => s.formats >= 5);
 H('long', '철인', 'g', '한 번에 90분 이상 운동', (s) => s.longMin >= 90);
-H('burpee-hater', '버피와 화해', 'g', '버피 누적 3000개', (s) => (s.reps.burpee || 0) >= 3000);
+H('burpee-hater', 'Burpee와 화해', 'g', 'Burpee 누적 3000개', (s) => (s.reps.burpee || 0) >= 3000);
 H('murph5', '메모리얼 데이', 'p', 'Murph 5번 완주', (s) => (s.bench.murph?.done || 0) >= 5);
 H('fran10', 'Fran 중독', 'g', 'Fran 10번 기록', (s) => (s.bench.fran?.done || 0) >= 10);
 H('allround', '육각형', 'p', '근력·역도·체조·엔진 동작을 모두 각각 5번 이상', (s) => ['back-squat', 'snatch', 'pull-up', 'run'].every((k) => (s.reps[k] || 0) + (s.dist[k] ? 5 : 0) >= 5));
