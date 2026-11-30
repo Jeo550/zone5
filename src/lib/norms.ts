@@ -1,3 +1,4 @@
+import { FEATURES } from './features';
 import type { Profile, Workout } from './db';
 import { findBench } from './benchmarks';
 import { scoreOf } from './util';
@@ -15,7 +16,7 @@ export interface Metric {
   lower: boolean; // 낮을수록 좋음 (시간)
   src: 'cf' | 'sl' | 'hx';
 }
-export const METRICS: Metric[] = [
+export const METRICS: Metric[] = ([
   { key: 'backsq', name: '백 스쿼트 1RM', unit: 'lb', lower: false, src: 'cf' },
   { key: 'deadlift', name: '데드리프트 1RM', unit: 'lb', lower: false, src: 'cf' },
   { key: 'bench', name: '벤치 프레스 1RM', unit: 'lb', lower: false, src: 'sl' },
@@ -27,7 +28,7 @@ export const METRICS: Metric[] = [
   { key: 'grace', name: 'Grace', unit: 'sec', lower: true, src: 'cf' },
   { key: 'helen', name: 'Helen', unit: 'sec', lower: true, src: 'cf' },
   { key: 'hyrox', name: '하이록스 완주', unit: 'sec', lower: true, src: 'hx' }
-];
+] as Metric[]).filter((m) => FEATURES.hyrox || m.key !== 'hyrox');
 
 export const SOURCES: Record<Metric['src'], string> = {
   cf: 'CrossFit Open 2015 참가자 공개 프로필 (Kaggle "CrossFit Athletes", 약 42만 명 중 기록 입력자). 본인이 입력한 기록이라 일반 박스 회원 평균보다 조금 높을 수 있어요.',

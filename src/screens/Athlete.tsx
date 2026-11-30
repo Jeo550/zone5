@@ -1,3 +1,4 @@
+import { FEATURES } from '../lib/features';
 import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession } from '../App';
@@ -76,7 +77,7 @@ export function AthleteCard() {
             })}
           </div>
         )}
-        <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>기록에 적은 무게·개수·벤치마크·하이록스 구간을 일반적인 상위권 기준과 비교한 대략적인 점수예요. 기록이 쌓일수록 정확해져요.</span>
+        <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>기록에 적은 무게·개수·벤치마크{FEATURES.hyrox ? '·하이록스 구간' : ''}을 일반적인 상위권 기준과 비교한 대략적인 점수예요. 기록이 쌓일수록 정확해져요.</span>
       </div>
 
       <CompareCard ws={ws} />
@@ -133,12 +134,12 @@ function CompareCard({ ws }: { ws: Workout[] }) {
           </div>
         );
       })}
-      <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>막대는 오른쪽일수록 잘하는 쪽이에요. 옅은 구간은 상위 10~90%, 진한 구간은 25~75%, 세로선은 평균(중앙값)이에요. 1RM은 근력 기록, Fran·Grace·Helen은 Rx 기록, 하이록스는 레이스 기록에서 가져와요. 3RM·5RM은 1RM으로 환산해요.</span>
+      <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>막대는 오른쪽일수록 잘하는 쪽이에요. 옅은 구간은 상위 10~90%, 진한 구간은 25~75%, 세로선은 평균(중앙값)이에요. 1RM은 근력 기록, Fran·Grace·Helen은 Rx 기록{FEATURES.hyrox ? ', 하이록스는 레이스 기록' : ''}에서 가져와요. 3RM·5RM은 1RM으로 환산해요.</span>
       <button type="button" className="toggle-row" aria-expanded={src} onClick={() => setSrc(!src)} style={{ minHeight: 36 }}><span className="small">자료 출처</span><span className="small muted">{src ? '닫기' : '보기'}</span></button>
       {src && <div className="col small muted" style={{ gap: 6, fontSize: 11, lineHeight: 1.5 }}>
         <span><b style={{ color: 'var(--text2)' }}>스쿼트·데드·클린앤저크·스내치·Fran·Grace·Helen</b>: {SOURCES.cf}</span>
         <span><b style={{ color: 'var(--text2)' }}>벤치·스트릭트 프레스·프론트 스쿼트</b>: {SOURCES.sl}</span>
-        <span><b style={{ color: 'var(--text2)' }}>하이록스</b>: {SOURCES.hx}</span>
+        {FEATURES.hyrox && <span><b style={{ color: 'var(--text2)' }}>하이록스</b>: {SOURCES.hx}</span>}
       </div>}
     </div>
   );

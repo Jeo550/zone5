@@ -1,3 +1,4 @@
+import { FEATURES } from '../lib/features';
 import { useEffect, useRef, useState } from 'react';
 import { db, type Move, type Plan, type Sport, type Workout } from '../lib/db';
 import { KIND, searchMoves, type MoveDef } from '../lib/movements';
@@ -18,7 +19,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   const plans = useLive(() => db.plans.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Plan[]);
   const [loaded, setLoaded] = useState(!editId && !again && !plan);
   const [planId, setPlanId] = useState<number | undefined>(plan);
-  const [sport, setSport] = useState<Sport>(sportParam === 'hyrox' ? 'hyrox' : 'crossfit');
+  const [sport, setSport] = useState<Sport>(FEATURES.hyrox && sportParam === 'hyrox' ? 'hyrox' : 'crossfit');
   const [format, setFormat] = useState('For Time');
   const [sets, setSets] = useState(1);
   const [name, setName] = useState('');
@@ -217,10 +218,10 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
 
       {!editId && <WodImport gender={profile.gender} onApply={applyParsed} />}
 
-      <div className="seg" role="group" aria-label="종목">
+      {FEATURES.hyrox && <div className="seg" role="group" aria-label="종목">
         <button type="button" aria-pressed={sport === 'crossfit'} onClick={() => setSport('crossfit')}>CrossFit</button>
         <button type="button" aria-pressed={sport === 'hyrox'} onClick={() => setSport('hyrox')}>HYROX</button>
-      </div>
+      </div>}
 
       <div className="chips" role="group" aria-label="형식">
         {FORMATS.map((f) => <button key={f} type="button" className="chip" aria-pressed={format === f} onClick={() => setFormat(f)}>{f}</button>)}

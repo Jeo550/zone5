@@ -1,3 +1,4 @@
+import { FEATURES } from './lib/features';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { db, type Profile } from './lib/db';
@@ -80,8 +81,8 @@ export function App() {
   switch (route.name) {
     case 'record': screen = <Record editId={Number(route.params.get('id')) || undefined} date={route.params.get('d') || undefined} sport={route.params.get('s') || undefined} again={Number(route.params.get('again')) || undefined} resume={route.params.get('resume') === '1'} bench={route.params.get('bench') || undefined} plan={Number(route.params.get('plan')) || undefined} pre={route.params.get('pre') === '1'} key={route.params.toString()} />; break;
     case 'crossfit': screen = <CrossFit />; break;
-    case 'hyrox': screen = <Hyrox />; break;
-    case 'hyrox-race': screen = <HyroxRace />; break;
+    case 'hyrox': screen = FEATURES.hyrox ? <Hyrox /> : <Home />; break;
+    case 'hyrox-race': screen = FEATURES.hyrox ? <HyroxRace /> : <Home />; break;
     case 'timer': screen = <Timer key={route.params.toString()} />; break;
     case 'history': screen = <History initial={route.params.get('d') || undefined} />; break;
     case 'share': screen = <Share id={Number(route.params.get('id'))} />; break;
