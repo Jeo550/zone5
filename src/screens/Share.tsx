@@ -445,6 +445,29 @@ function prepare(img: HTMLImageElement, bw: boolean): HTMLCanvasElement {
   return c;
 }
 
+// 크롬은 한 화면에서 두 번째 다운로드부터 '여러 파일 다운로드' 권한을 확인함 (차단돼 있으면 조용히 막힘)
+let downloads = 0;
+const isSamsung = /SamsungBrowser/i.test(navigator.userAgent);
+
+/** 두 번째 저장부터 막힐 때: 권한 허용 방법 */
+function DownloadHelp() {
+  const site = location.host;
+  return (
+    <div style={{ width: '100%', maxWidth: 420, background: '#151515', border: '1px solid #333', borderRadius: 12, padding: '12px 14px', fontSize: 13, lineHeight: 1.55, textAlign: 'left' }}>
+      <b style={{ fontSize: 14 }}>두 번째 저장부터 안 되나요?</b>
+      <div className="muted" style={{ marginTop: 4 }}>휴대폰이 이 사이트의 ‘여러 파일 다운로드’를 막고 있어서예요. 한 번만 허용하면 계속 저장돼요.</div>
+      <ol style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+        <li><b>크롬</b> 앱을 열고 오른쪽 위 <b>⋮ → 설정</b></li>
+        <li><b>사이트 설정 → 자동 다운로드</b></li>
+        <li>켜고, ‘차단됨’ 목록에 <b>{site}</b>가 있으면 눌러서 <b>허용</b></li>
+        <li>zone5로 돌아와 <b>다시 다운로드</b></li>
+      </ol>
+      {isSamsung && <div className="muted" style={{ marginTop: 6 }}>삼성 인터넷이면 메뉴 → 설정 → 사이트 및 다운로드에서 {site}의 다운로드를 허용해 주세요.</div>}
+      <div className="muted" style={{ marginTop: 6 }}>설정을 안 바꿔도 위 카드를 <b>길게 눌러 ‘이미지 다운로드’</b>하면 언제나 저장돼요.</div>
+    </div>
+  );
+}
+
 export function Share({ id }: { id: number }) {
   const { profile, toast } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], null as Workout[] | null);
@@ -472,6 +495,7 @@ export function Share({ id }: { id: number }) {
   // (누른 뒤 만들면 사진이 들어간 카드는 시간이 걸려 휴대폰이 공유·다운로드를 막음)
   const ready = useRef<{ file: File; key: string } | null>(null);
   const [saveUrl, setSaveUrl] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
 
   const sorted = ws ? [...ws].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)) : [];
   const w = sorted.find((x) => x.id === id) || sorted[0];
@@ -576,7 +600,7 @@ export function Share({ id }: { id: number }) {
   const getFile = async () => (ready.current?.key === fileName() ? ready.current.file : new File([await blob()], fileName(), { type }));
   // 어떤 방법도 막혔을 때: 카드를 크게 띄워 길게 눌러 저장
   const openSaveView = (f: Blob) => setSaveUrl(URL.createObjectURL(f));
-  const closeSaveView = () => setSaveUrl(null);
+  const closeSaveView = () => { setSaveUrl(null); setHelp(false); };
   const shareFile = async (file: File) => {
     if (!navigator.canShare?.({ files: [file] })) return false;
     try { await navigator.share({ files: [file] }); } catch (e) {
@@ -585,6 +609,7 @@ export function Share({ id }: { id: number }) {
     return true;
   };
   const anchorDownload = (file: File) => {
+    downloads++;
     const url = URL.createObjectURL(file);
     const a = document.createElement('a'); a.href = url; a.download = file.name; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
@@ -601,8 +626,10 @@ export function Share({ id }: { id: number }) {
     try { file = await getFile(); } catch { toast('이미지를 만들지 못했어요. 사진을 바꿔 다시 해 주세요'); return; }
     // 아이폰은 다운로드가 사진 앱으로 안 가서 공유 시트의 '이미지 저장'을 씀
     if (isIOS) { if (!(await shareFile(file))) openSaveView(file); return; }
+    const again = downloads > 0;
     anchorDownload(file);
-    if (mobile) openSaveView(file); // 안드로이드: 저장 확인 + 다운로드가 막혀 있어도 길게 눌러 저장 가능
+    setHelp(again && !isIOS); // 두 번째부터는 막혔을 수 있으니 허용 방법을 바로 보여 줌
+    if (mobile || again) openSaveView(file); // 안드로이드: 저장 확인 + 다운로드가 막혀 있어도 길게 눌러 저장 가능
     else toast('이미지를 저장했어요');
   };
   const copySticker = async () => {
@@ -731,12 +758,14 @@ export function Share({ id }: { id: number }) {
         </>
       )}
       {saveUrl && (
-        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.94)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '24px 16px' }}>
-          <img src={saveUrl} alt="공유 카드" style={{ maxWidth: '100%', maxHeight: '62vh', borderRadius: 10, background: checker, WebkitTouchCallout: 'default', userSelect: 'auto' } as React.CSSProperties} />
+        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.94)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: help ? 'flex-start' : 'center', gap: 14, padding: '24px 16px', overflowY: 'auto' }}>
+          <img src={saveUrl} alt="공유 카드" style={{ maxWidth: '100%', maxHeight: help ? '34vh' : '62vh', flexShrink: 0, borderRadius: 10, background: checker, WebkitTouchCallout: 'default', userSelect: 'auto' } as React.CSSProperties} />
           <p className="small" style={{ textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
             {isIOS ? <>이미지를 <b>길게 눌러</b> ‘사진 앱에 저장’을 눌러요.</> : <>저장했어요. 갤러리에 안 보이면<br />이미지를 <b>길게 눌러</b> ‘이미지 다운로드’를 눌러요.</>}
           </p>
-          <div className="grid2" style={{ width: '100%', maxWidth: 420 }}>
+          {help && <DownloadHelp />}
+          {!help && !isIOS && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => setHelp(true)}>저장이 안 됐어요</button>}
+          <div className="grid2" style={{ width: '100%', maxWidth: 420, flexShrink: 0 }}>
             <button type="button" className="btn" onClick={() => { void getFile().then((f) => { if (isIOS) void shareFile(f); else anchorDownload(f); }); }}>{isIOS ? '공유 시트로 저장' : '다시 다운로드'}</button>
             <button type="button" className="btn btn-primary" onClick={closeSaveView}>닫기</button>
           </div>
