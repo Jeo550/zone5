@@ -52,15 +52,20 @@ export interface Workout {
   createdAt: number;
 }
 
+// 미리 넣어 둔 WOD (아직 안 한 운동). 기록을 넣으면 Workout으로 옮기고 지운다
+export type Plan = Pick<Workout, 'id' | 'profileId' | 'date' | 'sport' | 'format' | 'name' | 'sets' | 'capMin' | 'every' | 'team' | 'rm' | 'rx' | 'moves' | 'createdAt'>;
+
 class Zone5DB extends Dexie {
   profiles!: Table<Profile, number>;
   workouts!: Table<Workout, number>;
+  plans!: Table<Plan, number>;
   constructor() {
     super('zone5');
     this.version(1).stores({
       profiles: '++id, name',
       workouts: '++id, profileId, date, sport, name, [profileId+date]'
     });
+    this.version(2).stores({ plans: '++id, profileId, date' });
   }
 }
 
@@ -75,7 +80,8 @@ export async function hashPin(pin: string): Promise<string> {
 export async function exportBackup(): Promise<Blob> {
   const profiles = await db.profiles.toArray();
   const workouts = await db.workouts.toArray();
-  const payload = { app: 'zone5', version: 1, exportedAt: new Date().toISOString(), profiles, workouts };
+  const plans = await db.plans.toArray();
+  const payload = { app: 'zone5', version: 1, exportedAt: new Date().toISOString(), profiles, workouts, plans };
   return new Blob([JSON.stringify(payload)], { type: 'application/json' });
 }
 
@@ -84,11 +90,13 @@ export async function importBackup(text: string): Promise<{ profiles: number; wo
   if (data.app !== 'zone5' || !Array.isArray(data.profiles) || !Array.isArray(data.workouts)) {
     throw new Error('ZONE5 백업 파일이 아니에요.');
   }
-  await db.transaction('rw', db.profiles, db.workouts, async () => {
+  await db.transaction('rw', db.profiles, db.workouts, db.plans, async () => {
     await db.workouts.clear();
+    await db.plans.clear();
     await db.profiles.clear();
     await db.profiles.bulkAdd(data.profiles);
     await db.workouts.bulkAdd(data.workouts);
+    if (Array.isArray(data.plans)) await db.plans.bulkAdd(data.plans);
   });
   return { profiles: data.profiles.length, workouts: data.workouts.length };
 }
