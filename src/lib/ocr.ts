@@ -14,12 +14,31 @@ async function prep(file: File): Promise<HTMLCanvasElement> {
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   const g = new Uint8ClampedArray(w * h);
-  let sum = 0;
-  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
-    const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    g[j] = v; sum += v;
+  // 바탕이 어두운지는 칸마다 따로 본다 (흰 화면 안에 어두운 포스터가 들어 있는 캡처도 있어서)
+  const T = Math.max(24, Math.round(Math.max(w, h) / 16));
+  const tw = Math.ceil(w / T), th = Math.ceil(h / T);
+  const tsum = new Float64Array(tw * th), tcnt = new Float64Array(tw * th);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, t = Math.floor(y / T) * tw + Math.floor(x / T);
+    tsum[t] += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; tcnt[t]++;
   }
-  const dark = sum / g.length < 110;
+  // 이웃 칸까지 평균 내서 칸 경계가 튀지 않게
+  const dark = new Uint8Array(tw * th);
+  for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+    let sm = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = ty + dy, xx = tx + dx;
+      if (yy < 0 || xx < 0 || yy >= th || xx >= tw) continue;
+      sm += tsum[yy * tw + xx]; n += tcnt[yy * tw + xx];
+    }
+    dark[ty * tw + tx] = n && sm / n < 110 ? 1 : 0;
+  }
+  // 어두운 바탕(칠판, 대회 포스터)은 가장 밝은 색 채널을 뒤집고, 밝은 바탕(화이트보드)은 가장 어두운 채널을 쓴다.
+  // 그래야 주황·파랑 같은 색 글씨도 바탕과 확실히 갈라진다.
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const j = y * w + x, i = j * 4;
+    g[j] = dark[Math.floor(y / T) * tw + Math.floor(x / T)] ? 255 - Math.max(d[i], d[i + 1], d[i + 2]) : Math.min(d[i], d[i + 1], d[i + 2]);
+  }
   // 하위 5%, 상위 5%로 대비 늘리기
   const hist = new Array(256).fill(0);
   for (const v of g) hist[v]++;
@@ -30,9 +49,7 @@ async function prep(file: File): Promise<HTMLCanvasElement> {
   for (let i = 255; i >= 0; i--) { acc += hist[i]; if (acc > cut) { hi = i; break; } }
   const span = Math.max(1, hi - lo);
   for (let i = 0, j = 0; i < d.length; i += 4, j++) {
-    let v = ((g[j] - lo) / span) * 255;
-    if (dark) v = 255 - v;
-    v = Math.max(0, Math.min(255, v));
+    const v = Math.max(0, Math.min(255, ((g[j] - lo) / span) * 255));
     d[i] = d[i + 1] = d[i + 2] = v;
   }
   ctx.putImageData(img, 0, 0);

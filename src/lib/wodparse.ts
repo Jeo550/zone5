@@ -15,6 +15,7 @@ export interface ParsedWod {
   unknown: string[]; // 동작 사전에 없어서 직접 추가로 넣은 줄
   bench?: Bench;
   converted: boolean; // kg를 lb로 바꿨는지
+  notes: string[]; // 앱에 그대로 못 넣어서 사용자에게 알려 줄 것
 }
 
 type G = 'm' | 'f';
@@ -124,14 +125,17 @@ function unit(m: string, f: string, u: string): W {
 }
 function weightFor(w: W, g: G, small: boolean): { v: string; conv: boolean } {
   const raw = g === 'f' ? w.f : w.m;
-  if (!w.kg) return { v: raw, conv: false };
-  return { v: raw.split(',').map((x) => fmt(kgToLb(Number(x), small))).join(','), conv: true };
+  const v = w.kg ? raw.split(',').map((x) => fmt(kgToLb(Number(x), small))).join(',') : raw;
+  // 사진 글자를 잘못 읽어 말이 안 되는 무게(덤벨 506lb 등)는 넣지 않는다
+  const limit = small ? 200 : 800;
+  if (v.split(',').some((x) => !(Number(x) > 0) || Number(x) > limit)) return { v: '', conv: false };
+  return { v, conv: w.kg };
 }
 
 // ── 형식 ─────────────────────────────────────────────
 const NUM = '(\\d+)';
 function detectFormat(all: string, p: ParsedWod) {
-  const t = all.toLowerCase();
+  const t = all.toLowerCase().replace(/\n/g, ' ¶ '); // 줄을 넘어 숫자를 잘못 잇지 않게
   let m: RegExpMatchArray | null;
   if (/tabata|타바타|:20\s*\/\s*:10|20\s*초\s*운동/.test(t)) { p.format = 'Tabata'; p.sets = 8; }
   else if ((m = t.match(/\be(\d+)\s*mom\b(?:\s*(x|for)?\s*(\d+)\s*(min(?:ute)?s?|분|'|rounds?|라운드|sets?|세트)?)?/))) {
@@ -159,6 +163,14 @@ function detectFormat(all: string, p: ParsedWod) {
   }
   // 타임캡
   if (!p.capMin && (m = t.match(/(?:\btc|time\s*cap|\bcap|캡|타임캡|제한\s*시간)\s*[:=]?\s*(\d+)|(\d+)\s*(?:min(?:ute)?s?|분|')\s*(?:time\s*)?cap/))) p.capMin = Number(m[1] || m[2]);
+  // 인터벌 "2min On / 2min Off": 앱에는 AMRAP(한 구간 시간) × 라운드로 넣는다
+  if ((m = t.match(/(\d+)\s*(?:min(?:ute)?s?|분|')\s*(?:on|work|운동)\s*[/,]?\s*(\d+)\s*(?:min(?:ute)?s?|분|')\s*(?:off|rest|휴식)/))) {
+    p.format = 'AMRAP'; p.capMin = Number(m[1]);
+    p.notes.push(`${m[1]}분 운동 / ${m[2]}분 휴식 인터벌이라 ${m[1]}분 AMRAP으로 넣었어요`);
+  }
+  const amraps = t.match(/amrap|암랩/g);
+  if (amraps && amraps.length > 1) p.notes.push(`AMRAP이 ${amraps.length}개인 와드라 동작을 모두 넣고 시간은 첫 번째 것으로 넣었어요`);
+  if (/team of \d|teams? of|partner|파트너|\d\s*인\s*1?\s*팀|synchro|싱크로/.test(t)) p.notes.push('팀 와드예요. 기록에서 팀을 골라 주세요');
   // 라운드
   if (p.format !== 'EMOM' && p.format !== 'Tabata' && (m = t.match(/(\d+)\s*(?:rounds?\s*(?:for time|of|:)?|rft\b|r\b(?![a-z])|라운드|rds?\b|sets?\s*(?:of|:)|세트)/))) p.sets = Number(m[1]);
 }
@@ -166,7 +178,11 @@ function detectFormat(all: string, p: ParsedWod) {
 // 형식·헤더 줄인지 (동작 줄이 아님)
 const HEADER = /^(?:wod|metcon|met-con|conditioning|for time|포타임|ft|amrap|emom|e\dmom|tabata|타바타|암랩|엠옴|rx|rx\+|rx'd|scaled?|time\s*cap|tc|cap|캡|타임캡|rest|휴식|then|그리고|team|teams? of \d|partner|in teams|ygig|buy[- ]?in|cash[- ]?out|tiebreak|tb|score|기록|notes?|coach|코치|오늘의\s*와드|today'?s?\s*wod)\b/i;
 const SECTION_STOP = /^(?:scaled?|scaling|스케일|비기너|beginner|foundations?|intermediate|masters|teens?|adaptive|sc\s*[:)]|bg\s*[:)]|b\s*그룹|c\s*그룹)\b/i;
-const SKIP_BLOCK = /^(?:warm[- ]?up|w\/u|wu|웜업|워밍업|워업|cool[- ]?down|쿨다운|mobility|모빌리티|stretch|스트레칭|accessory|보조)\b/i;
+const SKIP_BLOCK = /^(?:warm[- ]?up|w\/u|wu|웜업|워밍업|워업|cool[- ]?down|쿨다운|mobility|모빌리티|stretch|스트레칭|accessory|accessories|보조|core|코어|abs|복근|gymnastics skill)\b/i;
+// 휴대폰 화면 캡처, 카페·인스타 글에 섞여 들어오는 줄
+const JUNK = /(?:^\d{1,2}:\d{2}\s|\d{2}:\d{2}:\d{2}|\d{4}\.\d{1,2}\.\d{1,2}|조회\s*\d|좋아요|댓글|목록으로|구독|채팅|café|cafe|광고|^ad$|팝업|공유하기|보러가기|이웃)/i;
+// "1. Warm up", "2.Core", "3. Team of 2" 같은 번호 붙은 파트 제목
+const NUMBERED = /^\d{1,2}\s*[.)]\s*/;
 const STRENGTH_BLOCK = /^(?:[a-d][.)]\s*)?(?:strength|근력|스트렝스|weightlifting|역도|skill|스킬)\b/i;
 const WOD_BLOCK = /^(?:[a-d][.)]\s*)?(?:wod|metcon|met-con|conditioning|오늘의\s*와드|와드|본\s*운동)\b/i;
 
@@ -231,18 +247,20 @@ function splitLine(l: string): string[] {
   if (/^\s*(♀|♂|w|m|f|여자?|남자?|women|men|female|male)\s*[:.)]?\s*\d/i.test(l)) return [l];
   const out: string[] = [];
   const c = l.match(/^([^:]{2,40}):\s*(\S.*)$/);
-  if (c && FMT_WORD.test(c[1])) { out.push(c[1]); l = c[2]; }
-  const parts = l.split(/\s+\/\s+|\s*\|\s*|,\s*(?=\d)/).map((x) => x.trim()).filter(Boolean);
+  if (c && FMT_WORD.test(c[1]) && findMoveIn(c[2])) { out.push(c[1]); l = c[2]; }
+  const parts = l.split(/\s+\/\s+|\s*\|\s*|,\s*(?=\d)|\s+>\s+|\s*→\s*/).map((x) => x.trim()).filter(Boolean);
   // 숫자로 시작하는 조각이 여러 개일 때만 나눈다 (95/65, "Clean, Jerk"는 그대로)
-  if (parts.length > 1 && parts.filter((x) => /^\d/.test(x)).length >= 2) out.push(...parts);
+  if (parts.length > 1 && parts.filter((x) => /^\d/.test(x) && findMoveIn(x)).length >= 2) out.push(...parts);
   else out.push(l);
   return out;
 }
 
 // ── 전체 ────────────────────────────────────────────
 export function parseWod(input: string, g: G): ParsedWod {
-  const p: ParsedWod = { format: 'For Time', name: '', sets: 1, moves: [], unknown: [], converted: false };
-  const text = norm(input);
+  const p: ParsedWod = { format: 'For Time', name: '', sets: 1, moves: [], unknown: [], converted: false, notes: [] };
+  const text = norm(input)
+    .replace(/(\d)[.,](\d{3})(?=\s*(?:\/|m\b|meters?|cal))/gi, '$1$2') // 1,000/900m → 1000/900m
+    .replace(/(\d)\s*[Il]b\b/g, '$1lb'); // 사진 글자 인식에서 lb가 Ib로 나오는 경우
   let lines = text.split(/\r?\n|;/).map((l) => l.trim()).filter(Boolean).flatMap(splitLine);
 
   // 벤치마크 이름만 있거나 맨 위에 벤치마크 이름이 있으면
@@ -251,16 +269,32 @@ export function parseWod(input: string, g: G): ParsedWod {
 
   // 블록 나누기: 웜업·보조는 빼고, 근력과 와드가 같이 있으면 와드 블록
   const blocks: { kind: 'skip' | 'strength' | 'wod' | 'plain'; lines: string[] }[] = [{ kind: 'plain', lines: [] }];
+  let numbered = false;
   for (const l of lines) {
-    const h = l.replace(/^[\s\-•*]+/, '');
+    if (JUNK.test(l)) continue;
+    let h = l.replace(/^[\s\-•*]+/, '');
+    const after = h.replace(NUMBERED, '');
+    const isNum = NUMBERED.test(h) && !findMoveIn(after) && (!/^\d/.test(after) || after.trim().length <= 3);
+    if (isNum) { h = h.replace(NUMBERED, ''); numbered = true; }
     if (SKIP_BLOCK.test(h)) blocks.push({ kind: 'skip', lines: [] });
-    else if (WOD_BLOCK.test(h)) blocks.push({ kind: 'wod', lines: [l] });
-    else if (STRENGTH_BLOCK.test(h)) blocks.push({ kind: 'strength', lines: [l] });
+    else if (WOD_BLOCK.test(h)) blocks.push({ kind: 'wod', lines: [h] });
+    else if (STRENGTH_BLOCK.test(h)) blocks.push({ kind: 'strength', lines: [h] });
+    else if (isNum) blocks.push({ kind: 'plain', lines: [h] }); // 이름 없는 번호 파트 ("3. Team of 2")
     else blocks[blocks.length - 1].lines.push(l);
   }
-  const wodB = blocks.filter((b) => b.kind === 'wod' && b.lines.length);
+  const has = (b: { lines: string[] }) => b.lines.some((x) => findMoveIn(x));
+  const wodB = blocks.filter((b) => b.kind === 'wod' && has(b));
+  // 번호 파트로 나뉜 글이면 웜업·근력이 아닌 마지막 파트, 아니면 웜업만 뺀 전체
+  const lastPlain = [...blocks].reverse().find((b) => b.kind === 'plain' && has(b));
   if (wodB.length) lines = wodB.flatMap((b) => b.lines);
-  else lines = blocks.filter((b) => b.kind !== 'skip').flatMap((b) => b.lines);
+  else if (numbered && lastPlain) lines = lastPlain.lines;
+  else {
+    const keep = blocks.filter((b) => b.kind !== 'skip');
+    const nonStr = keep.filter((b) => b.kind !== 'strength' && has(b));
+    lines = (nonStr.length ? nonStr : keep).flatMap((b) => b.lines);
+  }
+  // 메모 줄 (#, *, ※ 로 시작) 은 동작으로 읽지 않는다
+  lines = lines.filter((l) => !/^\s*[#*※]/.test(l));
 
   // Rx 아래 스케일 부분은 뺀다
   const stop = lines.findIndex((l, i) => i > 0 && SECTION_STOP.test(l.replace(/^[\s\-•*(]+/, '')));
@@ -276,6 +310,8 @@ export function parseWod(input: string, g: G): ParsedWod {
     const low = l.toLowerCase();
     // 공통 횟수 줄: "21-15-9", "21-15-9 reps of:", "50-40-30-20-10"
     const sm = low.match(/^(?:for time\s*:?\s*)?(\d+(?:\s*-\s*\d+){1,})\s*(?:reps?|회)?\s*(?:of|for time)?\s*:?\s*(.*)$/);
+    // "3-5 Bar Muscle-up", "10-15 T2B"처럼 숫자 두 개는 범위일 수 있어서, 뒤에 동작이 하나만 오면 그 동작 횟수로만 본다
+    if (sm && sm[1].split('-').length < 3 && sm[2].trim() && !/,/.test(sm[2])) { const r = parseLine(l, g); if (r?.def) { pushMove(p, r, scheme, g); continue; } }
     if (sm) {
       scheme = sm[1].replace(/\s/g, '');
       const restTxt = l.slice(l.length - sm[2].length);
@@ -297,6 +333,18 @@ export function parseWod(input: string, g: G): ParsedWod {
       continue;
     }
     if (HEADER.test(low) && !findMoveIn(l.replace(HEADER, ''))) continue;
+    if (/^(?:score|tie\s*-?break|tb|기록|점수|타이브레이크|event|이벤트|heat|lane)\b/i.test(low)) continue;
+    // "A : (15/10)kg", "B : -/-" 같은 그룹별 무게 줄은 건너뜀
+    if (/^\s*[a-z가-힣]{1,2}\s*:/i.test(l) && !findMoveIn(l)) continue;
+    // 무게만 적힌 줄 "(50lb / 35lb)" 은 바로 앞 동작의 무게로
+    if (!findMoveIn(l)) {
+      const wt = takeWeight(l);
+      const lastMv = p.moves[p.moves.length - 1];
+      if (wt.w && !/[a-z가-힣]{3,}/i.test(wt.rest.replace(/lbs?|kg|inch|in\b/gi, ''))) {
+        if (lastMv && lastMv.kind === 'w' && !lastMv.kg) { const x = weightFor(wt.w, g, smallKey(lastMv.key)); lastMv.kg = x.v || undefined; if (x.conv) p.converted = true; }
+        continue;
+      }
+    }
     // 라운드 줄 "5 Rounds For Time", "AMRAP 12", "TC 10" 등은 동작이 없으면 건너뜀
     if (/round|rft|라운드|amrap|emom|암랩|엠옴|time cap|\bcap\b|캡|tabata|타바타|every|마다|death by/i.test(low) && !findMoveIn(l.replace(/rounds?|rft|amrap|emom|every|death by|for time|cap/gi, ''))) continue;
     const r = parseLine(l, g);
@@ -305,7 +353,8 @@ export function parseWod(input: string, g: G): ParsedWod {
       // 숫자는 있는데 모르는 동작 → 직접 추가 동작으로
       const nm = r.raw.replace(/^\d+(?:\.\d+)?(?:\s*[-/]\s*\d+)*\s*(cal|m|reps?|회|x)?\s*/i, '').replace(/\(?\s*@?\s*\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?\s*(lbs?|#|kg)?\s*\)?/i, '').trim();
       if (!nm || nm.length > 40 || /^[\d\s:'"./-]+$/.test(nm)) continue;
-      if (/^(min(?:ute)?|분|sec|초|rest|휴식|round|라운드)/i.test(nm)) continue;
+      if (/^(min(?:ute)?|분|sec|초|rest|휴식|round|라운드|max|team|partner)/i.test(nm)) continue;
+      if (!/^[a-z가-힣]/i.test(nm) || nm.replace(/[^a-z가-힣]/gi, '').length < 2) continue;
       p.unknown.push(nm);
       const amt = (g === 'f' ? r.amtF : r.amtM) || scheme;
       p.moves.push({ key: 'custom-' + nm, name: nm, kind: 'r', amount: amt || '' });
@@ -318,7 +367,7 @@ export function parseWod(input: string, g: G): ParsedWod {
   const extra = g === 'f' ? (wF.length ? wF : wM) : (wM.length ? wM : wF);
   if (extra.length) {
     pendW = { m: extra.join(','), f: extra.join(','), kg: wKg };
-    for (const mv of p.moves) if (mv.kind === 'w' && !mv.kg) { const r = weightFor(pendW, g, smallKey(mv.key)); mv.kg = r.v; if (r.conv) p.converted = true; }
+    for (const mv of p.moves) if (mv.kind === 'w' && !mv.kg) { const r = weightFor(pendW, g, smallKey(mv.key)); mv.kg = r.v || undefined; if (r.conv) p.converted = true; }
   }
 
   // 이름: 맨 위 줄이 짧은 제목이면 이름으로
@@ -350,7 +399,7 @@ function pushMove(p: ParsedWod, r: Line, scheme: string, g: G) {
   let kg: string | undefined;
   if (r.w && def.kind === 'w') {
     const x = weightFor(r.w, g, smallKey(def.key));
-    kg = x.v; if (x.conv) p.converted = true;
+    kg = x.v || undefined; if (x.conv) p.converted = true;
   }
   p.moves.push({ key: def.key, name: def.ko, kind: def.kind, amount: r.amount || scheme || '', kg });
 }

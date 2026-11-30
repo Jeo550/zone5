@@ -88,6 +88,7 @@ export function WodImport({ gender, onApply }: { gender: 'm' | 'f'; onApply: (p:
             <span key={i} className="small">{i + 1}. {moveText(m)}{m.key.startsWith('custom-') ? ' (직접 추가)' : ''}</span>
           )) : <span className="small muted">동작을 못 찾았어요. 한 줄에 동작 하나씩 적어 주세요.</span>}
           {parsed.converted && <span className="small muted">kg는 lb로 바꿔서 넣었어요.</span>}
+          {parsed.notes.map((n) => <span key={n} className="small muted">{n}.</span>)}
           <span className="small muted">{gender === 'f' ? '여자' : '남자'} 무게 기준이에요. 결과, 메모는 직접 넣어요.</span>
         </div>
       )}
