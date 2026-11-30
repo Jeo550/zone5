@@ -1,7 +1,8 @@
+import { FEATURES } from '../lib/features';
 import { useMemo, useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession } from '../App';
-import { CATS, SPORTS, TIER_NAME, TITLES, earnedTitles, missionsFor, periodKey, periodRange, type Cat, type Mission, type Period, type SportId, type Tier, type Title } from '../lib/titles';
+import { shownCats, SPORTS, TIER_NAME, TITLES, earnedTitles, missionsFor, periodKey, periodRange, type Cat, type Mission, type Period, type SportId, type Tier, type Title } from '../lib/titles';
 import { levels } from '../lib/level';
 import { LevelCard } from '../Level';
 import { today } from '../lib/util';
@@ -49,7 +50,7 @@ export function Titles() {
   const { profile, toast } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
   const { s, earned } = useMemo(() => earnedTitles(ws, profile), [ws, profile]);
-  const [tab, setTab] = useState<'mission' | 'title'>('mission');
+  const [tab, setTab] = useState<'mission' | 'title'>(FEATURES.missions ? 'mission' : 'title');
   const [sport, setSport] = useState<SportId>(() => (ws.some((w) => w.sport === 'hyrox') && !ws.some((w) => w.sport === 'crossfit') ? 'hyrox' : 'crossfit'));
   const lv = useMemo(() => levels(ws, profile), [ws, profile]);
   const [cat, setCat] = useState<Cat | '보유'>('보유');
@@ -65,13 +66,13 @@ export function Titles() {
 
   return (
     <main className="screen">
-      <h1 className="h1">수식어·미션</h1>
-      <div className="seg" role="group" aria-label="보기"><button type="button" aria-pressed={tab === 'mission'} onClick={() => setTab('mission')}>미션</button><button type="button" aria-pressed={tab === 'title'} onClick={() => setTab('title')}>수식어 {earned.size}/{TITLES.length}</button></div>
+      <h1 className="h1">{FEATURES.missions ? '수식어·미션' : '수식어'}</h1>
+      {FEATURES.missions && <div className="seg" role="group" aria-label="보기"><button type="button" aria-pressed={tab === 'mission'} onClick={() => setTab('mission')}>미션</button><button type="button" aria-pressed={tab === 'title'} onClick={() => setTab('title')}>수식어 {earned.size}/{TITLES.length}</button></div>}
 
       {tab === 'mission' ? (
         <>
-          <div className="seg" role="group" aria-label="종목">{SPORTS.map((x) => <button key={x.id} type="button" aria-pressed={sport === x.id} onClick={() => setSport(x.id)}>{x.ko} LV.{lv.sports.find((y) => y.id === x.id)!.level}</button>)}</div>
-          <LevelCard s={lv.sports.find((x) => x.id === sport)!} />
+          <div className="seg" role="group" aria-label="종목">{SPORTS.map((x) => <button key={x.id} type="button" aria-pressed={sport === x.id} onClick={() => setSport(x.id)}>{x.ko}{FEATURES.levels ? ` LV.${lv.sports.find((y) => y.id === x.id)!.level}` : ''}</button>)}</div>
+          {FEATURES.levels && <LevelCard s={lv.sports.find((x) => x.id === sport)!} />}
           <MissionList p="week" ws={ws} sport={sport} />
           <MissionList p="month" ws={ws} sport={sport} />
           <MissionList p="season" ws={ws} sport={sport} />
@@ -80,7 +81,7 @@ export function Titles() {
       ) : (
         <>
           <div className="chips" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: 2 }}>
-            {(['보유', ...CATS] as (Cat | '보유')[]).map((c) => <button key={c} type="button" className="chip" style={{ flexShrink: 0 }} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}{c === '보유' ? ` ${earned.size}` : ` ${TITLES.filter((t) => t.cat === c && earned.has(t.id)).length}/${TITLES.filter((t) => t.cat === c).length}`}</button>)}
+            {(['보유', ...shownCats()] as (Cat | '보유')[]).map((c) => <button key={c} type="button" className="chip" style={{ flexShrink: 0 }} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}{c === '보유' ? ` ${earned.size}` : ` ${TITLES.filter((t) => t.cat === c && earned.has(t.id)).length}/${TITLES.filter((t) => t.cat === c).length}`}</button>)}
           </div>
           {list.length === 0 && <p className="small muted" style={{ margin: 0 }}>아직 얻은 수식어가 없어요. 카테고리를 눌러서 조건을 확인해 보세요.</p>}
           <div className="col" style={{ gap: 0 }}>

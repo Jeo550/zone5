@@ -1,3 +1,4 @@
+import { FEATURES } from '../lib/features';
 import { levels } from '../lib/level';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, type Workout } from '../lib/db';
@@ -15,7 +16,7 @@ const fontFor = (s: string, px: number) => (hasHangul(s) ? `900 ${px}px "Noto Sa
 type Opt = 'pr' | 'level' | 'moves' | 'muscles' | 'streak' | 'date' | 'logo';
 const OPTS: { k: Opt; label: string }[] = [
   { k: 'pr', label: 'PR 표시' }, { k: 'moves', label: '동작·무게' }, { k: 'muscles', label: '쓴 근육' },
-  { k: 'level', label: '레벨' }, { k: 'streak', label: '연속 기록' }, { k: 'date', label: '날짜' }, { k: 'logo', label: 'ZONE5 로고' }
+  ...(FEATURES.levels ? [{ k: 'level' as Opt, label: '레벨' }] : []), { k: 'streak', label: '연속 기록' }, { k: 'date', label: '날짜' }, { k: 'logo', label: 'ZONE5 로고' }
 ];
 
 type Tpl = 'bottom' | 'center' | 'split' | 'band' | 'poster' | 'minimal' | 'receipt' | 'stamp' | 'vertical' | 'frame' | 'splits';
@@ -500,7 +501,7 @@ export function Share({ id }: { id: number }) {
   const sorted = ws ? [...ws].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)) : [];
   const w = sorted.find((x) => x.id === id) || sorted[0];
   const st = ws ? streak(ws) : 0;
-  const lvText = useMemo(() => { if (!ws || !w) return ''; const l = levels(ws, profile).sports.find((x) => x.id === w.sport); return l ? `${w.sport === 'crossfit' ? 'CROSSFIT' : 'HYROX'} LV.${l.level}` : ''; }, [ws, w, profile]);
+  const lvText = useMemo(() => { if (!FEATURES.levels || !ws || !w) return ''; const l = levels(ws, profile).sports.find((x) => x.id === w.sport); return l ? `${w.sport === 'crossfit' ? 'CROSSFIT' : 'HYROX'} LV.${l.level}` : ''; }, [ws, w, profile]);
   const src = useMemo(() => (img ? prepare(img, bw) : null), [img, bw]);
   const H = RATIOS.find((r) => r.k === ratio)!.h;
   const sticker = mode === 'sticker';

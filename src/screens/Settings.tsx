@@ -4,6 +4,7 @@ import { useLive, useSession } from '../App';
 import { today } from '../lib/util';
 import { AthleteCard } from './Athlete';
 import { TitleBadge } from './Titles';
+import { FEATURES } from '../lib/features';
 import { SPORTS, TITLES, earnedTitles, missionsFor, periodKey, titleById } from '../lib/titles';
 import { useMemo } from 'react';
 import { Avatar, makeAvatar } from '../Avatar';
@@ -38,7 +39,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
   const avRef = useRef<HTMLInputElement>(null);
   const setAvatar = async (f?: File) => { try { const a = f ? await makeAvatar(f) : undefined; await db.profiles.update(profile.id!, { avatar: a }); toast(a ? '프로필 사진을 바꿨어요' : '프로필 사진을 뺐어요'); } catch (e) { toast((e as Error).message); } };
   const wearTitle = async (id?: string) => { await db.profiles.update(profile.id!, { title: id }); toast(id ? `'${titleById(id)!.name}' 수식어를 달았어요` : '수식어를 뗐어요'); setPick(false); };
-  const tCount = useMemo(() => ({ got: owned.length, week: SPORTS.reduce((a, sp) => a + missionsFor('week', periodKey('week', today()), allWs, sp.id).filter((m) => m.done).length, 0) }), [allWs, profile]);
+  const tCount = useMemo(() => ({ got: owned.length, week: !FEATURES.missions ? 0 : SPORTS.reduce((a, sp) => a + missionsFor('week', periodKey('week', today()), allWs, sp.id).filter((m) => m.done).length, 0) }), [allWs, profile]);
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(profile.name);
   const [box, setBox] = useState(profile.box);
@@ -142,7 +143,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
       )}
 
       <a href="#/titles" className="card between" style={{ textDecoration: 'none', border: '1px solid var(--line2)' }}>
-        <span className="col" style={{ gap: 2 }}><span style={{ fontWeight: 700 }}>수식어·미션</span><span className="small muted">수식어 {tCount.got}/{TITLES.length}개 · 이번 주 미션 {tCount.week}/{SPORTS.length * 3}</span></span>
+        <span className="col" style={{ gap: 2 }}><span style={{ fontWeight: 700 }}>{FEATURES.missions ? '수식어·미션' : '수식어'}</span><span className="small muted">수식어 {tCount.got}/{TITLES.length}개{FEATURES.missions ? ` · 이번 주 미션 ${tCount.week}/${SPORTS.length * 3}` : ''}</span></span>
         <span className="muted">›</span>
       </a>
 
