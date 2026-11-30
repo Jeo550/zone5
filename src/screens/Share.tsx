@@ -1,3 +1,4 @@
+import { AbilityUpCard } from '../AbilityUp';
 import { FEATURES } from '../lib/features';
 import { levels } from '../lib/level';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -657,6 +658,7 @@ export function Share({ id }: { id: number }) {
         <h1 className="h1">공유 카드</h1>
         <span className="small muted">{labelDate(w.date)}</span>
       </div>
+      <AbilityUpCard id={w.id!} />
       {sorted.length > 1 && (
         <div className="chips" style={{ flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: 2 }}>
           {sorted.slice(0, 8).map((x) => <button key={x.id} type="button" className="chip" style={{ whiteSpace: 'nowrap' }} aria-pressed={x.id === w.id} onClick={() => go('share?id=' + x.id)}>{x.name}</button>)}

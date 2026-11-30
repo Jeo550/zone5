@@ -1,3 +1,4 @@
+import { abilityDelta, analyze, ABILITY_UP_KEY } from '../lib/analysis';
 import { FEATURES } from '../lib/features';
 import { useEffect, useRef, useState } from 'react';
 import { db, type Move, type Plan, type Sport, type Workout } from '../lib/db';
@@ -186,6 +187,10 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     else id = (await db.workouts.add(w)) as number;
     if (planId && !editId) await db.plans.delete(planId);
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    try { // 저장 전후 능력 비교 → 공유 화면에서 보여 줌
+      const up = abilityDelta(analyze(all, profile.gender), analyze([...all.filter((x) => x.id !== id), { ...w, id }], profile.gender), id);
+      if (up) sessionStorage.setItem(ABILITY_UP_KEY, JSON.stringify(up)); else sessionStorage.removeItem(ABILITY_UP_KEY);
+    } catch { /* ignore */ }
     toast(pr ? '새 PR이에요! 🔥' : '저장했어요');
     go('share?id=' + id);
   };

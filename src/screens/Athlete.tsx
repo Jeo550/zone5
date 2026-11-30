@@ -77,7 +77,7 @@ export function AthleteCard() {
             })}
           </div>
         )}
-        <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>기록에 적은 무게·개수·벤치마크{FEATURES.hyrox ? '·하이록스 구간' : ''}을 일반적인 상위권 기준과 비교한 대략적인 점수예요. 기록이 쌓일수록 정확해져요.</span>
+        <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>기록에 적은 무게·개수·와드 시간과 라운드·벤치마크{FEATURES.hyrox ? '·하이록스 구간' : ''}을 일반적인 상위권 기준과 비교한 대략적인 점수예요. 기록이 쌓일수록 정확해져요.</span>
       </div>
 
       <CompareCard ws={ws} />

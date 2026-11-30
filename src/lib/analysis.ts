@@ -50,6 +50,45 @@ const BENCH_ELITE: Record<string, { d: Domain; v: [number, number] }> = {
 const SHORT_BENCH = ['fran', 'grace', 'isabel', 'diane', 'elizabeth', 'karen', 'annie', 'amanda'];
 const LONG_BENCH = ['murph', 'cindy', 'chelsea', 'helen', 'kelly', 'nancy', 'mary', 'dt'];
 
+// 일반 와드 페이스: 상위권 선수가 동작 하나(개·m·cal)에 쓰는 대략적인 초 (남자 기준)
+const ELITE_SEC: Record<string, number> = {
+  'pull-up': 1.5, 'chest-to-bar': 1.9, 'toes-to-bar': 1.9, 'knees-to-elbow': 1.7, 'handstand-push-up': 2.5, 'muscle-up': 5, 'bar-muscle-up': 4, 'ring-dip': 2, 'rope-climb': 15, pistol: 2.5, 'double-under': 0.45, 'single-under': 0.35, 'handstand-walk': 1,
+  'wall-ball': 2.3, burpee: 3.2, 'bar-facing-burpee': 3.8, 'box-jump': 2.2, 'box-jump-over': 3, 'walking-lunge': 1.5, 'air-squat': 1.1, 'sit-up': 1.3, 'ghd-sit-up': 2, 'push-up': 1.3,
+  thruster: 2.4, 'kettlebell-swing': 1.8, 'dumbbell-snatch': 2.2,
+  deadlift: 2, clean: 3, 'power-clean': 3, snatch: 3.5, 'power-snatch': 3, 'clean-jerk': 4.5, 'push-jerk': 2.5, 'push-press': 2.2, 'strict-press': 2.5, 'front-squat': 2.5, 'back-squat': 2.5, 'overhead-squat': 2.5, 'bench-press': 2,
+  run: 0.21, row: 0.19, skierg: 0.21, 'bike-erg': 0.09
+};
+const ELITE_SEC_CAL: Record<string, number> = { row: 3, skierg: 3.5, 'bike-erg': 2.5, 'assault-bike': 2.5, 'echo-bike': 2.5 };
+
+// 와드 하나를 상위권 페이스와 비교: 점수(0~100)와 영역별 시간 비중
+export function wodPace(w: Workout, gender: 'm' | 'f'): { score: number; share: Partial<Record<Domain, number>> } | null {
+  if (w.format !== 'For Time' && w.format !== 'AMRAP') return null;
+  if (w.capped || (w.team || 1) > 1 || !w.result || !w.moves.length) return null;
+  let roundSec = 0, roundUnits = 0; const byD: Partial<Record<Domain, number>> = {};
+  for (const m of w.moves) {
+    const d = DOMAIN_OF[m.key]; const per = m.kind === 'c' ? ELITE_SEC_CAL[m.key] : ELITE_SEC[m.key]; const n = repsOf(m.amount);
+    if (!d || !per || !n) return null; // 모르는 동작이 있으면 페이스를 믿기 어려워서 뺀다
+    roundSec += per * n; roundUnits += n; byD[d] = (byD[d] || 0) + per * n;
+  }
+  if (roundSec < 30) return null;
+  const sx = gender === 'f' ? 1.15 : 1, oh = 0.88; // 여자 보정, 쉬는 시간 포함 상위권 효율
+  const s = scoreOf(w.format, w.result); if (!s) return null;
+  let sc: number;
+  if (w.format === 'For Time') {
+    if (s.higher || s.v >= 1e6 || s.v < 30) return null;
+    sc = ((roundSec * (w.sets || 1) * sx) / oh / s.v) * 100;
+  } else {
+    if (!w.capMin) return null;
+    const mine = Math.floor(s.v / 10000) + (s.v % 10000) / roundUnits;
+    const elite = (w.capMin * 60 * oh) / (roundSec * sx);
+    sc = (mine / elite) * 100;
+  }
+  if (!w.rx) sc *= 0.85;
+  const share: Partial<Record<Domain, number>> = {};
+  for (const [d, v] of Object.entries(byD)) share[d as Domain] = v! / roundSec;
+  return { score: Math.min(100, sc), share };
+}
+
 export interface Item { key: string; name: string; domain: Domain; score: number; note: string; count: number }
 export interface Analysis { domains: { d: Domain; score: number | null; items: Item[] }[]; overall: number | null; type: AthleteType; tags: string[]; strong?: Domain; weak?: Domain; total: number }
 export interface AthleteType { name: string; en: string; desc: string }
@@ -80,8 +119,16 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
       const mv = w.moves[0] && findMove(w.moves[0].key);
       if (mv && DOMAIN_OF[mv.key]) { const a = get(mv.key, mv.ko, DOMAIN_OF[mv.key]); const v = maxLb(w.result); if (v > a.lb) a.lb = v; }
     }
+    // 일반 와드 결과(시간·라운드): 비중 20% 이상인 영역에 "와드 페이스" 점수
+    const b = findBench(w.name);
+    const pace = !b ? wodPace(w, gender) : null;
+    if (pace) for (const [d, sh] of Object.entries(pace.share)) {
+      if (sh! < 0.2) continue;
+      const a = get('wod:' + d, '와드 페이스', d as Domain); a.count++;
+      if (pace.score > a.best) { a.best = pace.score; a.note = `${w.name || w.format} ${w.result}`; }
+    }
     // 벤치마크
-    const b = findBench(w.name); const be = b && BENCH_ELITE[b.name.toLowerCase()];
+    const be = b && BENCH_ELITE[b.name.toLowerCase()];
     if (b && be && w.result && (w.sets || 1) === (b.sets || 1)) {
       const s = scoreOf(w.format, w.result);
       if (s && s.v < 1e6) {
@@ -169,3 +216,11 @@ function pickType({ sc, sorted, overall, total, shortB, longB }: { sc: (d: Domai
   };
   return byTop[top.d];
 }
+
+// 저장 전후 능력 변화
+export interface AbilityUp { id: number; rows: { d: Domain; from: number | null; to: number }[]; overall: [number | null, number | null] }
+export function abilityDelta(before: Analysis, after: Analysis, id: number): AbilityUp | null {
+  const rows = after.domains.filter((x) => x.score !== null).map((x) => ({ d: x.d, from: before.domains.find((y) => y.d === x.d)?.score ?? null, to: x.score! })).filter((r) => r.from === null || r.to > r.from);
+  return rows.length ? { id, rows, overall: [before.overall, after.overall] } : null;
+}
+export const ABILITY_UP_KEY = 'zone5-ability-up';
