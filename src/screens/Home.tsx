@@ -146,8 +146,8 @@ export function Home() {
         </div>
       ))}
 
-      <div className="grid2">
-        {([['crossfit', 'CROSSFIT', lastCf], ['hyrox', 'HYROX', lastHx]] as const).map(([s, label, last]) => (
+      <div className={FEATURES.hyrox ? 'grid2' : 'col'}>
+        {([['crossfit', 'CROSSFIT', lastCf], ['hyrox', 'HYROX', lastHx]] as const).filter(([s]) => FEATURES.hyrox || s === 'crossfit').map(([s, label, last]) => (
           <button key={s} type="button" className="card" onClick={() => go(s)} style={{ border: '1px solid var(--line2)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 120 }}>
             <span className="display" style={{ fontSize: 26 }}>{label}</span>
             <span className="small muted" style={{ marginTop: 'auto' }}>{last ? '최근 · ' + (last.name || last.format) : '아직 기록 없음'}</span>
@@ -157,7 +157,7 @@ export function Home() {
       </div>
 
       <section className="col" style={{ gap: 10 }}>
-        <div className="between"><h2 className="h2">이번 주</h2><span className="small muted">CrossFit {cf} · HYROX {hx}</span></div>
+        <div className="between"><h2 className="h2">이번 주</h2>{FEATURES.hyrox && <span className="small muted">CrossFit {cf} · HYROX {hx}</span>}</div>
         <div className="grid3">
           <div className="stat"><span>운동</span><span>{week.length}</span></div>
           <div className="stat"><span>시간</span><span>{fmtMinutes(mins)}</span></div>

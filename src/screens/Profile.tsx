@@ -94,7 +94,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
       <label className="label">닉네임<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: Jay" autoComplete="nickname" required style={{ fontWeight: 700, fontSize: 17 }} /></label>
       <label className="label">소속 박스 (선택)<input value={box} onChange={(e) => setBox(e.target.value)} placeholder="예: 크로스핏 OO" /></label>
       <div className="grid2">
-        <div className="label">성별 (하이록스 무게 기준)
+        <div className="label">성별 (무게 기준)
           <div className="seg" role="group" aria-label="성별">
             <button type="button" aria-pressed={gender === 'm'} onClick={() => setGender('m')}>남</button>
             <button type="button" aria-pressed={gender === 'f'} onClick={() => setGender('f')}>여</button>

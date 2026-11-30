@@ -2,11 +2,12 @@ import type { Workout } from './db';
 import { findMove } from './movements';
 import { findBench } from './benchmarks';
 import { scoreOf } from './util';
+import { FEATURES } from './features';
 
 // 운동 기록만으로 폰 안에서 계산하는 강점·약점 분석 (대략적인 지표)
 
 export type Domain = '근력' | '역도' | '체조' | '엔진' | '근지구력' | '하이록스';
-export const DOMAINS: Domain[] = ['근력', '역도', '체조', '엔진', '근지구력', '하이록스'];
+export const DOMAINS: Domain[] = (['근력', '역도', '체조', '엔진', '근지구력', '하이록스'] as Domain[]).filter((d) => FEATURES.hyrox || d !== '하이록스');
 export const DOMAIN_DESC: Record<Domain, string> = {
   근력: '스쿼트·데드리프트·프레스 같은 최대 근력',
   역도: '스내치·클린·저크 같은 바벨 기술과 파워',
@@ -49,6 +50,45 @@ const BENCH_ELITE: Record<string, { d: Domain; v: [number, number] }> = {
 const SHORT_BENCH = ['fran', 'grace', 'isabel', 'diane', 'elizabeth', 'karen', 'annie', 'amanda'];
 const LONG_BENCH = ['murph', 'cindy', 'chelsea', 'helen', 'kelly', 'nancy', 'mary', 'dt'];
 
+// 일반 와드 페이스: 상위권 선수가 동작 하나(개·m·cal)에 쓰는 대략적인 초 (남자 기준)
+const ELITE_SEC: Record<string, number> = {
+  'pull-up': 1.5, 'chest-to-bar': 1.9, 'toes-to-bar': 1.9, 'knees-to-elbow': 1.7, 'handstand-push-up': 2.5, 'muscle-up': 5, 'bar-muscle-up': 4, 'ring-dip': 2, 'rope-climb': 15, pistol: 2.5, 'double-under': 0.45, 'single-under': 0.35, 'handstand-walk': 1,
+  'wall-ball': 2.3, burpee: 3.2, 'bar-facing-burpee': 3.8, 'box-jump': 2.2, 'box-jump-over': 3, 'walking-lunge': 1.5, 'air-squat': 1.1, 'sit-up': 1.3, 'ghd-sit-up': 2, 'push-up': 1.3,
+  thruster: 2.4, 'kettlebell-swing': 1.8, 'dumbbell-snatch': 2.2,
+  deadlift: 2, clean: 3, 'power-clean': 3, snatch: 3.5, 'power-snatch': 3, 'clean-jerk': 4.5, 'push-jerk': 2.5, 'push-press': 2.2, 'strict-press': 2.5, 'front-squat': 2.5, 'back-squat': 2.5, 'overhead-squat': 2.5, 'bench-press': 2,
+  run: 0.21, row: 0.19, skierg: 0.21, 'bike-erg': 0.09
+};
+const ELITE_SEC_CAL: Record<string, number> = { row: 3, skierg: 3.5, 'bike-erg': 2.5, 'assault-bike': 2.5, 'echo-bike': 2.5 };
+
+// 와드 하나를 상위권 페이스와 비교: 점수(0~100)와 영역별 시간 비중
+export function wodPace(w: Workout, gender: 'm' | 'f'): { score: number; share: Partial<Record<Domain, number>> } | null {
+  if (w.format !== 'For Time' && w.format !== 'AMRAP') return null;
+  if (w.capped || (w.team || 1) > 1 || !w.result || !w.moves.length) return null;
+  let roundSec = 0, roundUnits = 0; const byD: Partial<Record<Domain, number>> = {};
+  for (const m of w.moves) {
+    const d = DOMAIN_OF[m.key]; const per = m.kind === 'c' ? ELITE_SEC_CAL[m.key] : ELITE_SEC[m.key]; const n = repsOf(m.amount);
+    if (!d || !per || !n) return null; // 모르는 동작이 있으면 페이스를 믿기 어려워서 뺀다
+    roundSec += per * n; roundUnits += n; byD[d] = (byD[d] || 0) + per * n;
+  }
+  if (roundSec < 30) return null;
+  const sx = gender === 'f' ? 1.15 : 1, oh = 0.88; // 여자 보정, 쉬는 시간 포함 상위권 효율
+  const s = scoreOf(w.format, w.result); if (!s) return null;
+  let sc: number;
+  if (w.format === 'For Time') {
+    if (s.higher || s.v >= 1e6 || s.v < 30) return null;
+    sc = ((roundSec * (w.sets || 1) * sx) / oh / s.v) * 100;
+  } else {
+    if (!w.capMin) return null;
+    const mine = Math.floor(s.v / 10000) + (s.v % 10000) / roundUnits;
+    const elite = (w.capMin * 60 * oh) / (roundSec * sx);
+    sc = (mine / elite) * 100;
+  }
+  if (!w.rx) sc *= 0.85;
+  const share: Partial<Record<Domain, number>> = {};
+  for (const [d, v] of Object.entries(byD)) share[d as Domain] = v! / roundSec;
+  return { score: Math.min(100, sc), share };
+}
+
 export interface Item { key: string; name: string; domain: Domain; score: number; note: string; count: number }
 export interface Analysis { domains: { d: Domain; score: number | null; items: Item[] }[]; overall: number | null; type: AthleteType; tags: string[]; strong?: Domain; weak?: Domain; total: number }
 export interface AthleteType { name: string; en: string; desc: string }
@@ -59,6 +99,7 @@ function maxLb(s?: string): number { const ns = (s || '').match(/\d+(\.\d+)?/g);
 const hrs = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
+  if (!FEATURES.hyrox) ws = ws.filter((w) => w.sport !== 'hyrox');
   const g = gender === 'f' ? 1 : 0;
   const acc = new Map<string, { domain: Domain; name: string; best: number; lb: number; vol: number; count: number; note: string }>();
   const get = (key: string, name: string, domain: Domain) => { let a = acc.get(key); if (!a) { a = { domain, name, best: 0, lb: 0, vol: 0, count: 0, note: '' }; acc.set(key, a); } return a; };
@@ -78,8 +119,16 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
       const mv = w.moves[0] && findMove(w.moves[0].key);
       if (mv && DOMAIN_OF[mv.key]) { const a = get(mv.key, mv.ko, DOMAIN_OF[mv.key]); const v = maxLb(w.result); if (v > a.lb) a.lb = v; }
     }
+    // 일반 와드 결과(시간·라운드): 비중 20% 이상인 영역에 "와드 페이스" 점수
+    const b = findBench(w.name);
+    const pace = !b ? wodPace(w, gender) : null;
+    if (pace) for (const [d, sh] of Object.entries(pace.share)) {
+      if (sh! < 0.2) continue;
+      const a = get('wod:' + d, '와드 페이스', d as Domain); a.count++;
+      if (pace.score > a.best) { a.best = pace.score; a.note = `${w.name || w.format} ${w.result}`; }
+    }
     // 벤치마크
-    const b = findBench(w.name); const be = b && BENCH_ELITE[b.name.toLowerCase()];
+    const be = b && BENCH_ELITE[b.name.toLowerCase()];
     if (b && be && w.result && (w.sets || 1) === (b.sets || 1)) {
       const s = scoreOf(w.format, w.result);
       if (s && s.v < 1e6) {
@@ -129,7 +178,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
   const sorted = [...have].sort((a, b) => b.score - a.score);
   const strong = sorted[0]?.d, weak = sorted.length > 1 ? sorted[sorted.length - 1].d : undefined;
 
-  const sc = (d: Domain) => domains.find((x) => x.d === d)!.score ?? -1;
+  const sc = (d: Domain) => domains.find((x) => x.d === d)?.score ?? -1;
   const benchAvg = (names: string[]) => { const v = items.filter((i) => i.key.startsWith('bench:') && names.includes(i.key.slice(6).toLowerCase())).map((i) => i.score); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const shortB = benchAvg(SHORT_BENCH), longB = benchAvg(LONG_BENCH);
 
@@ -137,7 +186,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
   const tags: string[] = [];
   if (shortB !== null && longB !== null) tags.push(shortB - longB > 12 ? '스프린터' : longB - shortB > 12 ? '디젤 엔진' : '페이스 균형');
   if (sc('체조') >= 0 && sc('근력') >= 0) tags.push(sc('체조') > sc('근력') + 15 ? '맨몸 강자' : sc('근력') > sc('체조') + 15 ? '바벨 선호' : '');
-  if (ws.filter((w) => w.sport === 'hyrox').length >= 2) tags.push('하이록스 러너');
+  if (FEATURES.hyrox && ws.filter((w) => w.sport === 'hyrox').length >= 2) tags.push('하이록스 러너');
   const recent = ws.filter((w) => Date.now() - new Date(w.date).getTime() < 28 * 86400000).length;
   if (recent >= 16) tags.push('주 4회 이상 꾸준러');
 
@@ -150,7 +199,7 @@ function pickType({ sc, sorted, overall, total, shortB, longB }: { sc: (d: Domai
   if (overall! >= 75 && spread <= 20) return { name: '파이어브리더', en: 'Firebreather', desc: '모든 영역이 높고 고르게 강해요. 어떤 WOD가 나와도 겁먹지 않는 타입.' };
   if (spread <= 15) return { name: '육각형 올라운더', en: 'All-rounder', desc: '약점 없이 고르게 발달했어요. 크로스핏이 추구하는 "GPP" 그 자체.' };
   const two = (a: Domain, b: Domain) => sc(a) >= 0 && sc(b) >= 0 && sorted.slice(0, 2).every((x) => x.d === a || x.d === b);
-  if (two('근력', '엔진')) return { name: '하이브리드 애슬릿', en: 'Hybrid Athlete', desc: '무게도 들고 오래 달리기도 하는 타입. 하이록스에 특히 잘 맞아요.' };
+  if (two('근력', '엔진')) return { name: '하이브리드 애슬릿', en: 'Hybrid Athlete', desc: '무게도 들고 오래 달리기도 하는 타입. ' + (FEATURES.hyrox ? '하이록스에 특히 잘 맞아요.' : '고중량 섞인 긴 WOD에 강해요.') };
   if (two('근력', '역도')) return { name: '바벨 몬스터', en: 'Barbell Monster', desc: '바벨만 보면 신나는 타입. 무거운 WOD에서 순위를 끌어올려요.' };
   if (two('체조', '근지구력')) return { name: '맨몸 스페셜리스트', en: 'Bodyweight Specialist', desc: '가벼운 몸으로 빠르게 반복하는 데 강해요. 체조가 많은 WOD가 기회.' };
   if (two('엔진', '근지구력')) return { name: '메트콘 머신', en: 'Metcon Machine', desc: '숨이 턱까지 차도 멈추지 않는 타입. 긴 메트콘에서 빛나요.' };
@@ -167,3 +216,11 @@ function pickType({ sc, sorted, overall, total, shortB, longB }: { sc: (d: Domai
   };
   return byTop[top.d];
 }
+
+// 저장 전후 능력 변화
+export interface AbilityUp { id: number; rows: { d: Domain; from: number | null; to: number }[]; overall: [number | null, number | null] }
+export function abilityDelta(before: Analysis, after: Analysis, id: number): AbilityUp | null {
+  const rows = after.domains.filter((x) => x.score !== null).map((x) => ({ d: x.d, from: before.domains.find((y) => y.d === x.d)?.score ?? null, to: x.score! })).filter((r) => r.from === null || r.to > r.from);
+  return rows.length ? { id, rows, overall: [before.overall, after.overall] } : null;
+}
+export const ABILITY_UP_KEY = 'zone5-ability-up';
