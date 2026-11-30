@@ -9,6 +9,7 @@ import { BENCHMARKS } from '../lib/benchmarks';
 import { displayResult, isBetter, labelDate } from '../lib/util';
 import { TrendChart } from '../Chart';
 import { WorkoutRow } from './Home';
+import { LiftSection } from './Lifts';
 
 const bestOf = (ws: Workout[]) => ws.reduce<Workout | undefined>((b, w) => (w.result && (!b || isBetter(w.format, w.result, b.result)) ? w : b), undefined);
 
@@ -25,12 +26,6 @@ export function CrossFit() {
   const notDone = BENCHMARKS.filter((b) => !byName(b.name).length);
   const list = [...done, ...(showAll ? notDone : notDone.slice(0, Math.max(0, 6 - done.length)))];
 
-  // 근력 PR: 동작 이름 + RM 별 최고 무게
-  const lifts = new Map<string, Workout>();
-  for (const w of cf.filter((x) => x.format === '근력' && x.result)) {
-    const k = w.name; const b = lifts.get(k);
-    if (!b || isBetter('근력', w.result, b.result)) lifts.set(k, w);
-  }
   const recent = [...cf].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)).slice(0, 5);
 
   return (
@@ -74,12 +69,7 @@ export function CrossFit() {
         </div>
       </section>
 
-      {lifts.size > 0 && (
-        <section className="col" style={{ gap: 8 }}>
-          <h2 className="h2">근력 PR</h2>
-          <div className="grid2">{[...lifts.values()].map((w) => <div key={w.name} className="stat"><span>{w.name}</span><span>{displayResult('근력', w.result)}</span></div>)}</div>
-        </section>
-      )}
+      <LiftSection ws={cf} />
 
       <section className="col" style={{ gap: 0 }}>
         <h2 className="h2" style={{ marginBottom: 4 }}>최근 크로스핏</h2>
