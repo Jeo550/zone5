@@ -105,16 +105,18 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
         <input ref={avRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setAvatar(f); e.target.value = ''; }} />
         <span className="col" style={{ gap: 0, flex: 1 }}>
           <span style={{ fontWeight: 900, fontSize: 18 }}>{profile.name}</span>
-          <button type="button" onClick={() => setPick(!pick)} style={{ background: 'none', border: 'none', padding: '2px 0', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 6 }} aria-expanded={pick}>
+          {FEATURES.titles && (
+            <button type="button" onClick={() => setPick(!pick)} style={{ background: 'none', border: 'none', padding: '2px 0', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 6 }} aria-expanded={pick}>
             {titleById(profile.title) ? <TitleBadge t={titleById(profile.title)!} size="s" /> : <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>+ 수식어 달기</span>}
             <span className="small muted">{pick ? '▴' : '▾'}</span>
           </button>
+          )}
           <span className="small muted">{[profile.box, profile.gender === 'm' ? '남' : '여', profile.weight ? profile.weight + 'kg' : '', profile.birthYear ? (new Date().getFullYear() - profile.birthYear) + '세' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
         </span>
         <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setEdit(!edit)}>{edit ? '닫기' : '수정'}</button>
       </div>
 
-      {pick && (
+      {FEATURES.titles && pick && (
         <div className="card col" style={{ gap: 10 }}>
           <span className="small muted">내가 얻은 수식어 {owned.length}개 중 하나만 달 수 있어요. 홈과 내 정보에 보여요.</span>
           {owned.length === 0 ? <span className="small">아직 얻은 수식어가 없어요. <a href="#/titles">조건 보기</a></span> : (
@@ -142,10 +144,12 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
         </div>
       )}
 
+      {(FEATURES.titles || FEATURES.missions) && (
       <a href="#/titles" className="card between" style={{ textDecoration: 'none', border: '1px solid var(--line2)' }}>
         <span className="col" style={{ gap: 2 }}><span style={{ fontWeight: 700 }}>{FEATURES.missions ? '수식어·미션' : '수식어'}</span><span className="small muted">수식어 {tCount.got}/{TITLES.length}개{FEATURES.missions ? ` · 이번 주 미션 ${tCount.week}/${SPORTS.length * 3}` : ''}</span></span>
         <span className="muted">›</span>
       </a>
+      )}
 
       <AthleteCard />
 

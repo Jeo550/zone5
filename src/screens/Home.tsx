@@ -63,7 +63,7 @@ export function Home() {
         <div className="col" style={{ gap: 2, minWidth: 0 }}>
           <span className="small muted">{labelDate(t)}</span>
           <h1 className="h1">{profile.name} {FEATURES.levels && ws.length > 0 && <span className="num" style={{ fontSize: 16, color: 'var(--accent-text)', verticalAlign: 'middle' }}>LV.{lv.total.level}</span>}</h1>
-          {titleById(profile.title) && <span><TitleBadge t={titleById(profile.title)!} size="s" /></span>}
+          {FEATURES.titles && titleById(profile.title) && <span><TitleBadge t={titleById(profile.title)!} size="s" /></span>}
         </div>
         </a>
         <p className="logo" style={{ margin: 0, fontSize: 26 }}>ZONE<b>5</b></p>
@@ -93,7 +93,7 @@ export function Home() {
           </a>
         );
       })()}
-      {ws.length > 0 && !FEATURES.levels && !FEATURES.missions && (() => {
+      {ws.length > 0 && FEATURES.titles && !FEATURES.levels && !FEATURES.missions && (() => {
         const { earned } = earnedTitles(ws, profile), seen = seenTitles(profile.id!);
         if (!seen) markSeen(profile.id!, earned);
         const fresh = seen ? [...earned].filter((id) => !seen.has(id)) : [];
