@@ -468,6 +468,10 @@ export function Share({ id }: { id: number }) {
   const camRef = useRef<HTMLInputElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d: number; z: number } | null>(null);
+  // 저장·공유 버튼을 누르는 순간 바로 쓸 수 있게 완성된 이미지 파일을 미리 만들어 둠
+  // (누른 뒤 만들면 사진이 들어간 카드는 시간이 걸려 휴대폰이 공유·다운로드를 막음)
+  const ready = useRef<{ file: File; key: string } | null>(null);
+  const [saveUrl, setSaveUrl] = useState<string | null>(null);
 
   const sorted = ws ? [...ws].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)) : [];
   const w = sorted.find((x) => x.id === id) || sorted[0];
@@ -491,16 +495,22 @@ export function Share({ id }: { id: number }) {
   useEffect(() => {
     if (!w || !viewRef.current) return;
     let alive = true;
+    let prepT: ReturnType<typeof setTimeout> | undefined;
+    ready.current = null;
     const work = workRef.current || (workRef.current = document.createElement('canvas'));
     const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone, ts };
     draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tplNow, look, meta).then(() => {
       if (!alive || !viewRef.current) return;
       const view = viewRef.current;
-      if (sticker) { stickerize(work, view, o.logo, o.date ? w.date.replace(/-/g, '.') : '', color); return; }
-      view.width = work.width; view.height = work.height;
-      view.getContext('2d')!.drawImage(work, 0, 0);
+      if (sticker) stickerize(work, view, o.logo, o.date ? w.date.replace(/-/g, '.') : '', color);
+      else {
+        view.width = work.width; view.height = work.height;
+        view.getContext('2d')!.drawImage(work, 0, 0);
+      }
+      const t = sticker ? 'image/png' : 'image/jpeg', name = `zone5-${w.date}${sticker ? '-sticker.png' : '.jpg'}`;
+      prepT = setTimeout(() => view.toBlob((b) => { if (alive && b) ready.current = { file: new File([b], name, { type: t }), key: name }; }, t, 0.92), 250);
     });
-    return () => { alive = false; };
+    return () => { alive = false; clearTimeout(prepT); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w?.id, w?.result, src, o, st, tplNow, meta, H, sticker, color, zoom, pan, tone, ts]);
 
@@ -558,19 +568,42 @@ export function Share({ id }: { id: number }) {
   const onUp = (e: React.PointerEvent<HTMLCanvasElement>) => { pointers.current.delete(e.pointerId); if (pointers.current.size < 2) pinch.current = null; };
 
   const type = sticker ? 'image/png' : 'image/jpeg';
-  const blob = () => new Promise<Blob>((res) => viewRef.current!.toBlob((b) => res(b!), type, 0.92));
+  const blob = () => new Promise<Blob>((res, rej) => viewRef.current!.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), type, 0.92));
   const fileName = () => `zone5-${w!.date}${sticker ? '-sticker.png' : '.jpg'}`;
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const mobile = isIOS || /Android/i.test(navigator.userAgent);
+  // 미리 만들어 둔 파일이 있으면 기다리지 않고 바로 씀
+  const getFile = async () => (ready.current?.key === fileName() ? ready.current.file : new File([await blob()], fileName(), { type }));
+  // 어떤 방법도 막혔을 때: 카드를 크게 띄워 길게 눌러 저장
+  const openSaveView = (f: Blob) => setSaveUrl(URL.createObjectURL(f));
+  const closeSaveView = () => setSaveUrl(null);
+  const shareFile = async (file: File) => {
+    if (!navigator.canShare?.({ files: [file] })) return false;
+    try { await navigator.share({ files: [file] }); } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') openSaveView(file); // 취소가 아닌 실패면 길게 눌러 저장으로
+    }
+    return true;
+  };
+  const anchorDownload = (file: File) => {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a'); a.href = url; a.download = file.name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
 
   const share = async () => {
-    const file = new File([await blob()], fileName(), { type });
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); } catch { /* 취소 */ }
-    } else { download(file); toast('이미지를 저장했어요. 인스타 스토리에서 올려 주세요'); }
+    let file: File;
+    try { file = await getFile(); } catch { toast('이미지를 만들지 못했어요. 사진을 바꿔 다시 해 주세요'); return; }
+    if (!(await shareFile(file))) openSaveView(file);
   };
-  const download = async (b?: Blob) => {
-    const url = URL.createObjectURL(b || await blob());
-    const a = document.createElement('a'); a.href = url; a.download = fileName(); a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  const download = async () => {
+    let file: File;
+    try { file = await getFile(); } catch { toast('이미지를 만들지 못했어요. 사진을 바꿔 다시 해 주세요'); return; }
+    // 아이폰은 다운로드가 사진 앱으로 안 가서 공유 시트의 '이미지 저장'을 씀
+    if (isIOS) { if (!(await shareFile(file))) openSaveView(file); return; }
+    anchorDownload(file);
+    if (mobile) openSaveView(file); // 안드로이드: 저장 확인 + 다운로드가 막혀 있어도 길게 눌러 저장 가능
+    else toast('이미지를 저장했어요');
   };
   const copySticker = async () => {
     try {
@@ -582,6 +615,8 @@ export function Share({ id }: { id: number }) {
       toast('복사가 안 되는 브라우저라 저장했어요. 인스타 스토리 스티커 → 사진에서 골라 주세요');
     }
   };
+
+  useEffect(() => () => { if (saveUrl) URL.revokeObjectURL(saveUrl); }, [saveUrl]);
 
   if (!ws) return <main className="screen" />;
   if (!w) return <main className="screen"><h1 className="h1">공유</h1><div className="empty">공유할 기록이 아직 없어요.<a href="#/record" className="btn btn-primary" style={{ width: '100%' }}>운동 기록하기</a></div></main>;
@@ -694,6 +729,18 @@ export function Share({ id }: { id: number }) {
           <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={share}>인스타에 공유하기</button>
           <button type="button" className="btn btn-ghost" onClick={() => download()}>이미지로 저장</button>
         </>
+      )}
+      {saveUrl && (
+        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.94)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '24px 16px' }}>
+          <img src={saveUrl} alt="공유 카드" style={{ maxWidth: '100%', maxHeight: '62vh', borderRadius: 10, background: checker, WebkitTouchCallout: 'default', userSelect: 'auto' } as React.CSSProperties} />
+          <p className="small" style={{ textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
+            {isIOS ? <>이미지를 <b>길게 눌러</b> ‘사진 앱에 저장’을 눌러요.</> : <>저장했어요. 갤러리에 안 보이면<br />이미지를 <b>길게 눌러</b> ‘이미지 다운로드’를 눌러요.</>}
+          </p>
+          <div className="grid2" style={{ width: '100%', maxWidth: 420 }}>
+            <button type="button" className="btn" onClick={() => { void getFile().then((f) => { if (isIOS) void shareFile(f); else anchorDownload(f); }); }}>{isIOS ? '공유 시트로 저장' : '다시 다운로드'}</button>
+            <button type="button" className="btn btn-primary" onClick={closeSaveView}>닫기</button>
+          </div>
+        </div>
       )}
     </main>
   );
