@@ -4,42 +4,12 @@ import { useSession, go } from '../App';
 import { findMove, searchMoves } from '../lib/movements';
 import { labelDate, today } from '../lib/util';
 import { LiftChart } from '../Chart';
+import { bestOne, groupLifts, type Lift } from '../lib/lifts';
 
 // 크로스핏에서 자주 재는 1RM 동작 (기록이 없어도 목록에 보여요)
 const PRESET = ['back-squat', 'front-squat', 'deadlift', 'clean', 'clean-jerk', 'snatch', 'bench-press', 'strict-press', 'push-press', 'push-jerk', 'power-clean', 'power-snatch', 'overhead-squat', 'thruster'];
 const RMS = [1, 3, 5, 0];
 const rmLabel = (r: number) => (r ? `${r}RM` : '세트 최고');
-const epley = (v: number, r: number) => (r > 1 ? v * (1 + r / 30) : v);
-
-interface Lift { key: string; name: string; recs: { w: Workout; date: string; rm: number; v: number }[] }
-
-const numOf = (s: string) => { const m = s.match(/[\d.]+/); return m ? Number(m[0]) : 0; };
-
-function groupLifts(ws: Workout[]): Map<string, Lift> {
-  const map = new Map<string, Lift>();
-  for (const w of ws) {
-    if (w.sport !== 'crossfit' || w.format !== '근력' || !w.result) continue;
-    const v = numOf(w.result); if (!v) continue;
-    const mk = w.moves[0]?.key;
-    const key = mk && findMove(mk) ? mk : 'n:' + w.name.replace(/\s*\d+RM$/i, '').trim().toLowerCase();
-    const name = (mk && findMove(mk)?.ko) || w.moves[0]?.name || w.name.replace(/\s*\d+RM$/i, '').trim();
-    if (!map.has(key)) map.set(key, { key, name, recs: [] });
-    map.get(key)!.recs.push({ w, date: w.date, rm: w.rm || 0, v });
-  }
-  for (const l of map.values()) l.recs.sort((a, b) => (a.date + a.w.createdAt).localeCompare(b.date + b.w.createdAt));
-  return map;
-}
-
-// 대표 1RM: 실제 1RM 최고, 없으면 3RM·5RM으로 추정
-function bestOne(l?: Lift): { v: number; est: boolean } | null {
-  if (!l) return null;
-  const one = l.recs.filter((r) => r.rm === 1);
-  if (one.length) return { v: Math.max(...one.map((r) => r.v)), est: false };
-  const est = l.recs.filter((r) => r.rm > 1);
-  if (est.length) return { v: Math.round(Math.max(...est.map((r) => epley(r.v, r.rm)))), est: true };
-  return null;
-}
-
 export function LiftSection({ ws }: { ws: Workout[] }) {
   const lifts = groupLifts(ws);
   const [open, setOpen] = useState<string | null>(null);

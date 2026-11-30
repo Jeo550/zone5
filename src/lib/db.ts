@@ -49,6 +49,7 @@ export interface Workout {
   bad: string;
   next: string;
   pr: boolean;
+  best?: { name: string; lb: number }[]; // 이 기록에서 최고 무게를 갱신한 동작
   createdAt: number;
 }
 

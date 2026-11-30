@@ -1,4 +1,8 @@
 import { FEATURES } from '../lib/features';
+import { bestOne, groupLifts, isLoadMove, retests, wodLoadSeries } from '../lib/lifts';
+import { findMove } from '../lib/movements';
+import { LiftChart } from '../Chart';
+import { go } from '../App';
 import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession } from '../App';
@@ -34,6 +38,7 @@ export function AthleteCard() {
   const { profile } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
   const [sel, setSel] = useState<Domain | null>(null);
+  const [openLift, setOpenLift] = useState<string | null>(null);
   const a = analyze(ws, profile.gender);
   const cur = sel ? a.domains.find((x) => x.d === sel)! : null;
   const avg = avgDomainScores(profile);
@@ -50,8 +55,8 @@ export function AthleteCard() {
 
       <div className="card col" style={{ gap: 8 }}>
         <div className="between"><h2 className="h2">강점·약점</h2>{a.overall !== null && <span className="small muted">종합 <b className="num" style={{ color: 'var(--text)', fontSize: 18 }}>{a.overall}</b></span>}</div>
-        <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={avg} />
-        <span className="small muted" style={{ textAlign: 'center', fontSize: 11 }}><span style={{ color: 'var(--accent-line)' }}>■</span> 나 · <span style={{ letterSpacing: -1 }}>- - -</span> {band.label} 평균</span>
+        <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={FEATURES.averages ? avg : undefined} />
+        {FEATURES.averages && <span className="small muted" style={{ textAlign: 'center', fontSize: 11 }}><span style={{ color: 'var(--accent-line)' }}>■</span> 나 · <span style={{ letterSpacing: -1 }}>- - -</span> {band.label} 평균</span>}
         {(a.strong || a.weak) && <span className="small muted" style={{ textAlign: 'center' }}>{a.strong && <>강점 <b style={{ color: 'var(--text)' }}>{a.strong}</b></>}{a.strong && a.weak && ' · '}{a.weak && <>보완 <b style={{ color: 'var(--accent-text)' }}>{a.weak}</b></>}</span>}
         <div className="col" style={{ gap: 0 }}>
           {a.domains.map((x) => (
@@ -67,11 +72,14 @@ export function AthleteCard() {
             <span className="small muted">{DOMAIN_DESC[cur.d]}</span>
             {cur.items.length === 0 ? <span className="small muted">이 영역 동작 기록이 아직 없어요.</span> : cur.items.map((it, i) => {
               const strong = i === 0 && cur.items.length > 1, weak = i === cur.items.length - 1 && cur.items.length > 1;
+              const lift = (cur.d === '근력' || cur.d === '역도') && isLoadMove(it.key);
               return (
-                <div key={it.key} className="col" style={{ gap: 3 }}>
-                  <div className="between"><span className="small" style={{ fontWeight: 700 }}>{it.name}{strong && <span className="tag" style={{ marginLeft: 6 }}>센 동작</span>}{weak && <span className="pr" style={{ marginLeft: 6 }}>약한 동작</span>}</span><span className="num small">{it.score}</span></div>
+                <div key={it.key} className="col" style={{ gap: 3, cursor: lift ? 'pointer' : undefined }} role={lift ? 'button' : undefined} tabIndex={lift ? 0 : undefined} aria-expanded={lift ? openLift === it.key : undefined} onClick={lift ? () => setOpenLift(openLift === it.key ? null : it.key) : undefined}>
+                  <div className="between"><span className="small" style={{ fontWeight: 700 }}>{findMove(it.key)?.ko || it.name}{strong && <span className="tag" style={{ marginLeft: 6 }}>센 동작</span>}{weak && <span className="pr" style={{ marginLeft: 6 }}>약한 동작</span>}</span><span className="num small">{it.score}</span></div>
                   <span style={{ height: 4, background: 'var(--line)', borderRadius: 2, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: it.score + '%', background: weak ? 'var(--accent-line)' : 'var(--text2)' }} /></span>
                   <span className="small muted" style={{ fontSize: 11 }}>{it.note}</span>
+                  {lift && <span className="small" style={{ fontSize: 11, color: 'var(--accent-text)', fontWeight: 700 }}>{openLift === it.key ? '닫기' : '성장 그래프 보기 ›'}</span>}
+                  {lift && openLift === it.key && <LiftGrowth ws={ws} k={it.key} />}
                 </div>
               );
             })}
@@ -80,7 +88,8 @@ export function AthleteCard() {
         <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>기록에 적은 무게·개수·와드 시간과 라운드·벤치마크{FEATURES.hyrox ? '·하이록스 구간' : ''}을 일반적인 상위권 기준과 비교한 대략적인 점수예요. 기록이 쌓일수록 정확해져요.</span>
       </div>
 
-      <CompareCard ws={ws} />
+      <OneRmCard ws={ws} />
+      {FEATURES.averages && <CompareCard ws={ws} />}
     </section>
   );
 }
@@ -141,6 +150,48 @@ function CompareCard({ ws }: { ws: Workout[] }) {
         <span><b style={{ color: 'var(--text2)' }}>벤치·스트릭트 프레스·프론트 스쿼트</b>: {SOURCES.sl}</span>
         {FEATURES.hyrox && <span><b style={{ color: 'var(--text2)' }}>하이록스</b>: {SOURCES.hx}</span>}
       </div>}
+    </div>
+  );
+}
+
+// 동작을 누르면: 와드에서 든 무게 성장 그래프 + 1RM은 따로
+function LiftGrowth({ ws, k }: { ws: Workout[]; k: string }) {
+  const pts = wodLoadSeries(ws, k);
+  const one = bestOne(groupLifts(ws).get(k));
+  return (
+    <div className="col" style={{ gap: 6, padding: '6px 0 8px' }} onClick={(e) => e.stopPropagation()}>
+      <div className="between">
+        <span className="small muted">와드에서 든 무게</span>
+        <span className="small">1RM <b className="num" style={{ fontSize: 16 }}>{one ? one.v : '—'}</b>{one && <span className="muted">lb{one.est ? ' (추정)' : ''}</span>}</span>
+      </div>
+      {pts.length ? <LiftChart pts={pts} height={150} /> : <span className="small muted">와드에서 이 동작을 무게와 함께 기록하면 그래프가 그려져요.</span>}
+      {pts.length === 1 && <span className="small muted">한 번 더 기록하면 선이 그려져요.</span>}
+    </div>
+  );
+}
+
+// 강점·약점 아래: 동작별 1RM
+function OneRmCard({ ws }: { ws: Workout[] }) {
+  const lifts = [...groupLifts(ws).values()].map((l) => ({ l, b: bestOne(l) })).filter((x) => x.b).sort((a, b) => b.b!.v - a.b!.v);
+  // 와드에서 든 무게로 추정한 1RM이 기록보다 크면 다시 재보기 표시
+  const lastOne = (k: string) => groupLifts(ws).get(k)?.recs.filter((r) => r.rm === 1).map((r) => r.date).sort().pop() || '';
+  const hint = (k: string) => ws.some((w) => w.format !== '근력' && w.date >= lastOne(k) && retests(ws, w).some((r) => r.key === k));
+  return (
+    <div className="card col" style={{ gap: 8 }}>
+      <div className="between"><h2 className="h2">1RM</h2><button type="button" className="small" style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', fontWeight: 700 }} onClick={() => go('crossfit')}>기록하기 ›</button></div>
+      {lifts.length === 0 ? <span className="small muted">아직 1RM 기록이 없어요. 크로스핏 화면의 1RM · 무게 기록에서 넣어 보세요.</span> : (
+        <div className="col" style={{ gap: 0 }}>
+          {lifts.map(({ l, b }) => (
+            <div key={l.key} className="between" style={{ minHeight: 44, borderBottom: '1px solid var(--line)' }}>
+              <span className="col" style={{ gap: 0 }}>
+                <span style={{ fontWeight: 700 }}>{findMove(l.key)?.ko || l.name}</span>
+                {!b!.est && hint(l.key) && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700, fontSize: 11 }}>1RM이 늘었을 것 같아요. 다시 재보세요</span>}
+              </span>
+              <span className="num"><b style={{ fontSize: 20 }}>{b!.v}</b><span className="muted" style={{ fontSize: 12 }}>lb{b!.est ? ' 추정' : ''}</span></span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
