@@ -45,21 +45,36 @@ export async function readWodPhoto(file: File, onProgress: (p: number, msg: stri
   const canvas = await prep(file);
   onProgress(0.05, '글자 읽는 도구 불러오는 중 (처음 한 번은 조금 걸려요)');
   const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker(['kor', 'eng'], 1, {
-    logger: (m: { status: string; progress: number }) => {
-      if (m.status === 'recognizing text') onProgress(0.3 + m.progress * 0.7, '글자 읽는 중');
-      else if (/loading|initializ/.test(m.status)) onProgress(0.05 + m.progress * 0.25, '글자 데이터 준비 중 (처음 한 번은 조금 걸려요)');
-    }
-  });
-  try {
+  // 인터넷이 끊겨 도구를 못 받으면 멈춰 있지 않게, 진행이 없으면 끝낸다
+  let last = Date.now();
+  let worker: Awaited<ReturnType<typeof createWorker>> | null = null;
+  const run = (async () => {
+    worker = await createWorker(['kor', 'eng'], 1, {
+      logger: (m: { status: string; progress: number }) => {
+        last = Date.now();
+        if (m.status === 'recognizing text') onProgress(0.3 + m.progress * 0.7, '글자 읽는 중');
+        else onProgress(0.05 + (m.progress || 0) * 0.25, '글자 데이터 준비 중 (처음 한 번은 조금 걸려요)');
+      },
+      errorHandler: () => undefined
+    });
+    last = Date.now();
     await worker.setParameters({ preserve_interword_spaces: '1' });
     const { data } = await worker.recognize(canvas);
-    return data.text
+    return data.text;
+  })();
+  const stall = new Promise<never>((_, rej) => {
+    const t = setInterval(() => { if (Date.now() - last > 45000) { clearInterval(t); rej(new Error('stall')); } }, 2000);
+    run.finally(() => clearInterval(t)).catch(() => undefined);
+  });
+  try {
+    const text = await Promise.race([run, stall]);
+    return text
       .split('\n')
       .map((l) => l.replace(/[|_~]+/g, ' ').replace(/\s{2,}/g, ' ').trim())
       .filter((l) => l.length > 1)
       .join('\n');
   } finally {
-    await worker.terminate();
+    const w = worker as { terminate: () => Promise<unknown> } | null;
+    if (w) w.terminate().catch(() => undefined);
   }
 }
