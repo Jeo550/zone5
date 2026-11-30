@@ -148,16 +148,16 @@ export function searchMoves(q: string, limit = 6): MoveDef[] {
   for (const m of MOVES) {
     const en = m.en.toLowerCase();
     const ko = m.ko.replace(/\s/g, '');
-    let score = -1;
+    let score = -9;
     if (isCho) {
       const ch = chosung(m.ko);
       if (ch.startsWith(k)) score = 0;
       else if (ch.includes(k)) score = 2;
-    } else if (ko.startsWith(k) || en.startsWith(qq)) score = 0;
-    else if (aliasHit(m, k) === 0) score = 0;
+    } else if (aliasHit(m, k) === 0) score = -1; // 약어가 딱 맞으면 맨 위
+    else if (ko.startsWith(k) || en.startsWith(qq)) score = 0;
     else if (ko.includes(k) || en.replace(/[^a-z0-9]/g, '').includes(k.replace(/[^a-z0-9가-힣]/g, ''))) score = 1;
     else if (aliasHit(m, k) === 1) score = 2;
-    if (score >= 0) scored.push({ m, score });
+    if (score >= -1) scored.push({ m, score });
   }
   return scored.sort((a, b) => a.score - b.score).slice(0, limit).map((s) => s.m);
 }
