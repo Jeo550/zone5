@@ -44,8 +44,8 @@ export function WodImport({ gender, onApply }: { gender: 'm' | 'f'; onApply: (p:
   if (!open) {
     return (
       <div className="grid2">
-        <button type="button" className="btn" onClick={paste}>📋 와드 붙여넣기</button>
-        <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📷 화이트보드 사진</button>
+        <button type="button" className="btn display" style={{ fontSize: 18, letterSpacing: 1 }} onClick={paste} aria-label="와드 붙여넣기">PASTE WOD</button>
+        <button type="button" className="btn display" style={{ fontSize: 18, letterSpacing: 1 }} onClick={() => fileRef.current?.click()} aria-label="화이트보드 사진">SCAN BOARD</button>
         {fileInput}
       </div>
     );
@@ -59,7 +59,7 @@ export function WodImport({ gender, onApply }: { gender: 'm' | 'f'; onApply: (p:
   return (
     <div className="card col" style={{ gap: 10, border: '1px solid var(--accent-border)' }}>
       <div className="between">
-        <span style={{ fontWeight: 700 }}>와드 불러오기</span>
+        <span className="display" style={{ fontSize: 20, letterSpacing: 1 }}>IMPORT WOD</span>
         <button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={() => { setOpen(false); setText(''); setErr(''); }}>닫기</button>
       </div>
       <span className="small muted">카톡, 인스타, 박스 공지에서 복사한 와드를 붙여넣거나 화이트보드 사진을 찍어요. 읽은 글자는 여기서 고칠 수 있어요.</span>
@@ -75,8 +75,8 @@ export function WodImport({ gender, onApply }: { gender: 'm' | 'f'; onApply: (p:
       {err && <span className="small" style={{ color: 'var(--accent-text)' }}>{err}</span>}
       {!busy && (
         <div className="grid2">
-          <button type="button" className="btn" onClick={paste}>📋 다시 붙여넣기</button>
-          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📷 사진 찍기</button>
+          <button type="button" className="btn display" style={{ fontSize: 18, letterSpacing: 1 }} onClick={paste} aria-label="다시 붙여넣기">RE-PASTE</button>
+          <button type="button" className="btn display" style={{ fontSize: 18, letterSpacing: 1 }} onClick={() => fileRef.current?.click()} aria-label="사진 찍기">RESCAN</button>
         </div>
       )}
       {fileInput}
@@ -92,7 +92,7 @@ export function WodImport({ gender, onApply }: { gender: 'm' | 'f'; onApply: (p:
           <span className="small muted">{gender === 'f' ? '여자' : '남자'} 무게 기준이에요. 결과, 메모는 직접 넣어요.</span>
         </div>
       )}
-      {!busy && <button type="button" className="btn btn-light" disabled={!parsed || (!parsed.moves.length && !parsed.name)} onClick={apply}>이대로 채우기</button>}
+      {!busy && <button type="button" className="btn btn-light display" style={{ fontSize: 18, letterSpacing: 1 }} disabled={!parsed || (!parsed.moves.length && !parsed.name)} onClick={apply}>LOAD WOD</button>}
     </div>
   );
 }
