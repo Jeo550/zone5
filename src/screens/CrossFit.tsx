@@ -38,12 +38,12 @@ export function CrossFit() {
       {FEATURES.levels && <LevelCard s={lv.sports.find((x) => x.id === 'crossfit')!} />}
       {FEATURES.missions && <MissionList p="week" ws={all} sport="crossfit" />}
       <div className="grid2">
-        <a href="#/record?s=crossfit" className="btn btn-primary">+ 기록하기</a>
-        <a href="#/timer" className="btn">⏱ 타이머</a>
+        <a href="#/record?s=crossfit" className="btn btn-primary">+ Add</a>
+        <a href="#/timer" className="btn">Timer</a>
       </div>
 
       <section className="col" style={{ gap: 8 }}>
-        <div className="between"><h2 className="h2">벤치마크 WOD</h2><span className="small muted">{done.length} / {BENCHMARKS.length} 해봄</span></div>
+        <div className="between"><h2 className="h2">Benchmark WODs</h2><span className="small muted">{done.length} / {BENCHMARKS.length} 해봄</span></div>
         <div className="card" style={{ padding: 0 }}>
           {list.map((b) => {
             const ws = byName(b.name); const best = bestOf(ws); const isOpen = open === b.name;
@@ -60,7 +60,7 @@ export function CrossFit() {
                   <div className="col" style={{ gap: 10, padding: '0 16px 14px' }}>
                     {ws.length > 0 && <TrendChart ws={ws} />}
                     {ws.length > 0 && <span className="small muted">{ws.length}번 · 최고 {best ? `${displayResult(best.format, best.result)} (${labelDate(best.date)})` : '-'}</span>}
-                    <button type="button" className="btn btn-light" onClick={() => go('record?bench=' + encodeURIComponent(b.name))}>{ws.length ? '다시 도전하기' : '이 WOD 하기'}</button>
+                    <button type="button" className="btn btn-light" onClick={() => go('record?bench=' + encodeURIComponent(b.name))}>{ws.length ? '다시 도전하기' : 'Start'}</button>
                   </div>
                 )}
               </div>

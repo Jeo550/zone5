@@ -655,7 +655,7 @@ export function Share({ id }: { id: number }) {
   return (
     <main className="screen">
       <div className="between">
-        <h1 className="h1">공유 카드</h1>
+        <h1 className="h1">Share Card</h1>
         <span className="small muted">{labelDate(w.date)}</span>
       </div>
       <AbilityUpCard id={w.id!} />
@@ -665,8 +665,8 @@ export function Share({ id }: { id: number }) {
         </div>
       )}
       <div className="seg" role="group" aria-label="만들 것">
-        <button type="button" aria-pressed={!sticker} onClick={() => setMode('photo')}>사진 카드</button>
-        <button type="button" aria-pressed={sticker} onClick={() => setMode('sticker')}>투명 스티커</button>
+        <button type="button" aria-pressed={!sticker} onClick={() => setMode('photo')}>Photo Card</button>
+        <button type="button" aria-pressed={sticker} onClick={() => setMode('sticker')}>Sticker</button>
       </div>
       {!sticker && (
         <div className="seg" role="group" aria-label="비율">
@@ -684,7 +684,7 @@ export function Share({ id }: { id: number }) {
       </div>
 
       <section className="col" style={{ gap: 6 }}>
-        <div className="between"><span className="small muted">템플릿 {tplList.length}개</span><span className="small muted">{TPLS.find((t) => t.k === tplNow)?.hint}</span></div>
+        <div className="between"><span className="small muted">Template · {tplList.length}</span><span className="small muted">{TPLS.find((t) => t.k === tplNow)?.hint}</span></div>
         <div role="group" aria-label="템플릿" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, scrollSnapType: 'x proximity' }}>
           {tplList.map((t) => (
             <button key={t.k} type="button" aria-pressed={tplNow === t.k} onClick={() => setTpl(t.k)}
@@ -750,7 +750,7 @@ export function Share({ id }: { id: number }) {
         <>
           <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={copySticker}>스티커 복사</button>
           <div className="grid2">
-            <button type="button" className="btn" onClick={() => download()}>PNG로 저장</button>
+            <button type="button" className="btn" onClick={() => download()}>Save Image</button>
             <button type="button" className="btn" onClick={share}>다른 앱으로</button>
           </div>
         </>
@@ -770,7 +770,7 @@ export function Share({ id }: { id: number }) {
           {!help && !isIOS && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => setHelp(true)}>저장이 안 됐어요</button>}
           <div className="grid2" style={{ width: '100%', maxWidth: 420, flexShrink: 0 }}>
             <button type="button" className="btn" onClick={() => { void getFile().then((f) => { if (isIOS) void shareFile(f); else anchorDownload(f); }); }}>{isIOS ? '공유 시트로 저장' : '다시 다운로드'}</button>
-            <button type="button" className="btn btn-primary" onClick={closeSaveView}>닫기</button>
+            <button type="button" className="btn btn-primary" onClick={closeSaveView}>Close</button>
           </div>
         </div>
       )}

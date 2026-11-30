@@ -94,7 +94,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
 
   return (
     <main className="screen">
-      <h1 className="h1">내 정보</h1>
+      <h1 className="h1">Profile</h1>
       <div className="card row" style={{ gap: 14 }}>
         <button type="button" aria-label="프로필 사진 바꾸기" onClick={() => avRef.current?.click()} style={{ position: 'relative', background: 'none', border: 'none', padding: 0, flexShrink: 0 }}>
           <Avatar p={profile} size={56} />
@@ -113,7 +113,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
           )}
           <span className="small muted">{[profile.box, profile.gender === 'm' ? '남' : '여', profile.weight ? profile.weight + 'kg' : '', profile.birthYear ? (new Date().getFullYear() - profile.birthYear) + '세' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
         </span>
-        <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setEdit(!edit)}>{edit ? '닫기' : '수정'}</button>
+        <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setEdit(!edit)}>{edit ? 'Close' : 'Edit'}</button>
       </div>
 
       {FEATURES.titles && pick && (
@@ -139,7 +139,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
           <label className="label">출생연도<input className="num" inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" /></label>
           <label className="label">{profile.pinHash ? '새 PIN (바꿀 때만)' : 'PIN 4자리 설정'}<input className="num" inputMode="numeric" maxLength={4} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="••••" /></label>
           {profile.avatar && <button type="button" className="btn" onClick={() => setAvatar()}>프로필 사진 빼기</button>}
-          <button type="button" className="btn btn-light" onClick={saveProfile}>저장</button>
+          <button type="button" className="btn btn-light" onClick={saveProfile}>Save</button>
           {profile.pinHash && <button type="button" className="btn btn-ghost" onClick={removePin}>PIN 잠금 끄기</button>}
         </div>
       )}
@@ -155,7 +155,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
 
       {googleReady() && (
         <section className="col" style={{ gap: 8 }}>
-          <h2 className="h2">구글 계정</h2>
+          <h2 className="h2">Google Account</h2>
           {profile.googleSub ? (
             <>
               <div className="card col" style={{ gap: 4 }}>
@@ -171,23 +171,23 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
           ) : (
             <>
               <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>구글 계정을 연결하면 기록이 내 구글 드라이브의 숨김 폴더에 자동 백업되고, PIN을 잊어도 구글로 본인 확인해서 다시 정할 수 있어요. 폰을 바꿔도 구글로 불러오면 돼요.</p>
-              <button type="button" className="btn btn-light" disabled={gBusy} onClick={gLink}>{gBusy ? '연결 중…' : '구글 계정 연결'}</button>
+              <button type="button" className="btn btn-light" disabled={gBusy} onClick={gLink}>{gBusy ? '연결 중…' : 'Connect Google'}</button>
             </>
           )}
         </section>
       )}
 
       <section className="col" style={{ gap: 8 }}>
-        <h2 className="h2">{googleReady() ? '백업 파일' : '백업'}</h2>
+        <h2 className="h2">BACKUP</h2>
         <p className="small muted" style={{ margin: 0 }}>기록은 이 폰에만 있어요. 폰을 바꾸거나 앱을 지우기 전에 백업 파일을 iCloud나 구글 드라이브에 저장해 두세요.</p>
         <div className="card-accent small">마지막 백업: {lb ? new Date(lb).toLocaleDateString('ko-KR') : '아직 안 함'}</div>
-        <button type="button" className="btn btn-primary" onClick={backup}>지금 백업하기</button>
-        <button type="button" className="btn" onClick={() => fileRef.current?.click()}>백업 파일 불러오기</button>
+        <button type="button" className="btn btn-primary" onClick={backup}>Back Up Now</button>
+        <button type="button" className="btn" onClick={() => fileRef.current?.click()}>Restore Backup</button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) restore(f); e.target.value = ''; }} />
       </section>
 
       <section className="col" style={{ gap: 0 }}>
-        <h2 className="h2" style={{ marginBottom: 4 }}>프로필</h2>
+        <h2 className="h2" style={{ marginBottom: 4 }}>Profile</h2>
         {profiles.filter((p) => p.id !== profile.id).map((p) => (
           <button key={p.id} type="button" className="toggle-row" onClick={() => onSwitch(p.id!)}><span>{p.name}</span><span className="small muted">바꾸기 ›</span></button>
         ))}

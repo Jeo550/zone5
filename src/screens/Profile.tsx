@@ -110,7 +110,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
       {err && <p className="small" style={{ margin: 0, color: 'var(--accent-text)' }}>{err}</p>}
       <button type="submit" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }}>시작하기</button>
       {canCancel
-        ? <button type="button" className="btn btn-ghost" onClick={onCancel}>취소</button>
+        ? <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
         : <>
             {googleReady() && <button type="button" className="btn" onClick={restoreGoogle}>구글 계정에서 기록 불러오기</button>}
             <button type="button" className="btn btn-ghost" style={{ textDecoration: 'underline' }} onClick={() => fileRef.current?.click()}>백업 파일에서 불러오기</button>
@@ -162,7 +162,7 @@ export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { p
     return (
       <div className="screen" style={{ gap: 16, paddingTop: 60 }}>
         <Logo size={40} />
-        <h1 className="h1" style={{ fontSize: 22 }}>PIN을 잊었어요</h1>
+        <h1 className="h1" style={{ fontSize: 22 }}>Forgot PIN</h1>
         {linked ? (
           <>
             <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>이 프로필은 구글 계정 <b style={{ color: 'var(--text)' }}>{maskEmail(profile.googleEmail)}</b>에 연결돼 있어요. 같은 계정으로 로그인하면 기록은 그대로 두고 새 PIN을 정할 수 있어요.</p>
@@ -193,7 +193,7 @@ export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { p
       <Dots n={pin.length} />
       {err && <p className="small" style={{ margin: 0, color: 'var(--accent-text)' }}>{err}</p>}
       <PinPad onDigit={digit} onDelete={() => setPin(pin.slice(0, -1))} />
-      {mode === 'enter' && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => { setPin(''); setErr(''); setMode('forgot'); }}>PIN을 잊었어요</button>}
+      {mode === 'enter' && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => { setPin(''); setErr(''); setMode('forgot'); }}>Forgot PIN</button>}
       <div className="chips" style={{ justifyContent: 'center' }}>
         {profiles.filter((p) => p.id !== profile.id).map((p) => <button key={p.id} type="button" className="chip" onClick={() => { setPin(''); onSwitch(p.id!); }}>{p.name}(으)로 바꾸기</button>)}
         <button type="button" className="chip" onClick={onNew}>+ 새 프로필</button>

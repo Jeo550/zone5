@@ -60,7 +60,7 @@ export function WodImport({ gender, onApply }: { gender: 'm' | 'f'; onApply: (p:
     <div className="card col" style={{ gap: 10, border: '1px solid var(--accent-border)' }}>
       <div className="between">
         <span className="display" style={{ fontSize: 20, letterSpacing: 1 }}>IMPORT WOD</span>
-        <button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={() => { setOpen(false); setText(''); setErr(''); }}>닫기</button>
+        <button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={() => { setOpen(false); setText(''); setErr(''); }}>Close</button>
       </div>
       <span className="small muted">카톡, 인스타, 박스 공지에서 복사한 와드를 붙여넣거나 화이트보드 사진을 찍어요. 읽은 글자는 여기서 고칠 수 있어요.</span>
       {busy ? (
@@ -82,7 +82,7 @@ export function WodImport({ gender, onApply }: { gender: 'm' | 'f'; onApply: (p:
       {fileInput}
       {parsed && !busy && (
         <div className="col" style={{ gap: 4 }}>
-          <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>이렇게 읽었어요</span>
+          <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>READ AS</span>
           <span className="small"><b>{parsed.name || '이름 없음'}</b> · {fmtLine}</span>
           {parsed.moves.length ? parsed.moves.map((m, i) => (
             <span key={i} className="small">{i + 1}. {moveText(m)}{m.key.startsWith('custom-') ? ' (직접 추가)' : ''}</span>

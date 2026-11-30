@@ -204,7 +204,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   return (
     <main className="screen">
       <div className="between">
-        <span className="row" style={{ gap: 10 }}><h1 className="h1">{editId ? '기록 고치기' : again ? '다시 하기' : pre ? '오늘 와드 넣기' : '운동 기록'}</h1>{!editId && !pre && <a href="#/timer" className="tag" style={{ textDecoration: 'none', color: 'var(--text2)' }}>⏱ 타이머</a>}</span>
+        <span className="row" style={{ gap: 10 }}><h1 className="h1">{editId ? 'Edit Workout' : again ? 'RUN IT BACK' : pre ? "Plan Today's WOD" : '운동 기록'}</h1>{!editId && !pre && <a href="#/timer" className="tag" style={{ textDecoration: 'none', color: 'var(--text2)' }}>Timer</a>}</span>
         <label className="small muted" style={{ position: 'relative' }}>
           {labelDate(day)} ▾
           <input type="date" value={day} max={pre ? undefined : today()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="날짜" style={{ position: 'absolute', inset: 0, opacity: 0, minHeight: 0 }} />
@@ -279,7 +279,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       </div>
 
       <section className="col" style={{ gap: 8 }}>
-        <h2 className="h2">동작</h2>
+        <h2 className="h2">Movements</h2>
         {moves.map((m, i) => (
           <div key={i} className="list-row">
             <span className="num muted" style={{ width: 20 }}>{i + 1}</span>
@@ -289,13 +289,13 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         ))}
         {pending ? (
           <div className="card col" style={{ gap: 10, border: '1px solid var(--accent-border)' }}>
-            <div className="between"><span style={{ fontWeight: 700 }}>{pending.en || pending.ko} <span className="muted small">{pending.en ? pending.ko : ''}</span></span><button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={() => setPending(null)}>취소</button></div>
+            <div className="between"><span style={{ fontWeight: 700 }}>{pending.en || pending.ko} <span className="muted small">{pending.en ? pending.ko : ''}</span></span><button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={() => setPending(null)}>Cancel</button></div>
             <span className="small muted">{KIND[pending.kind].hint}{KIND[pending.kind].weight ? ' · 라운드마다 무게가 다르면 쉼표로 (95,115,135), 소수점도 돼요' : ''}</span>
             <div className={KIND[pending.kind].weight ? 'grid2' : ''}>
               <label className="label">{KIND[pending.kind].amountLabel}<input ref={amountRef} className="num" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={KIND[pending.kind].ph} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>
               {KIND[pending.kind].weight && <label className="label">무게 lb<input className="num" inputMode="text" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="95 또는 95,115,135" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>}
             </div>
-            <button type="button" className="btn btn-light" onClick={addMove}>추가</button>
+            <button type="button" className="btn btn-light" onClick={addMove}>Add</button>
           </div>
         ) : (
           <div className="col" style={{ gap: 6 }}>
@@ -327,7 +327,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         </div>
       ) : (
       <section className="col" style={{ gap: 8 }}>
-        <h2 className="h2">기록</h2>
+        <h2 className="h2">Result</h2>
         {format === '근력' && (
           <div className="chips" role="group" aria-label="RM">
             {[[1, '1RM'], [3, '3RM'], [5, '5RM'], [0, '세트 최고']].map(([v, l]) => <button key={l} type="button" className="chip" aria-pressed={rm === v} onClick={() => setRm(v as number)}>{l}</button>)}
@@ -336,7 +336,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         {format === 'For Time' && (
           <div className="grid2">
             <div className="label">타임캡 안에
-              <div className="seg" role="group" aria-label="타임캡 결과"><button type="button" aria-pressed={!capped} onClick={() => setCapped(false)}>끝냄</button><button type="button" aria-pressed={capped} onClick={() => setCapped(true)}>못 끝냄</button></div>
+              <div className="seg" role="group" aria-label="타임캡 결과"><button type="button" aria-pressed={!capped} onClick={() => setCapped(false)}>Finished</button><button type="button" aria-pressed={capped} onClick={() => setCapped(true)}>Time-capped</button></div>
             </div>
             <span />
           </div>
@@ -346,21 +346,21 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
           <label className="label">운동 시간 (분)<input className="num" inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value.replace(/[^\d]/g, ''))} placeholder="예: 60" /></label>
         </div>
         <div className="grid2">
-          <div className="seg" role="group" aria-label="Rx 또는 스케일"><button type="button" aria-pressed={rx} onClick={() => setRx(true)}>Rx</button><button type="button" aria-pressed={!rx} onClick={() => setRx(false)}>스케일</button></div>
+          <div className="seg" role="group" aria-label="Rx 또는 스케일"><button type="button" aria-pressed={rx} onClick={() => setRx(true)}>Rx</button><button type="button" aria-pressed={!rx} onClick={() => setRx(false)}>Scaled</button></div>
           <div className="seg" role="group" aria-label="개인 또는 팀"><button type="button" aria-pressed={team === 1} onClick={() => setTeam(1)}>개인</button><button type="button" aria-pressed={team === 2} onClick={() => setTeam(2)}>2인 팀</button></div>
         </div>
       </section>
       )}
 
       <section className="col" style={{ gap: 8 }}>
-        <h2 className="h2">오늘의 피드백</h2>
+        <h2 className="h2">Feedback</h2>
         <div className="chips">{TAGS.map((t) => <button key={t} type="button" className="chip" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>{t}</button>)}</div>
         <label className="label">잘한 점<textarea value={good} onChange={(e) => setGood(e.target.value)} placeholder="예: Thruster 언브로큰 유지" /></label>
         <label className="label">아쉬운 점<textarea value={bad} onChange={(e) => setBad(e.target.value)} placeholder="예: Pull-up 2라운드에서 끊김" /></label>
         <label className="label">다음엔<textarea value={next} onChange={(e) => setNext(e.target.value)} placeholder="같은 WOD를 다시 하면 여기 적은 게 먼저 보여요" /></label>
       </section>
 
-      <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} disabled={saving} onClick={save}>저장하고 공유 카드 만들기</button>
+      <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} disabled={saving} onClick={save}>Save and Share</button>
       {!editId && <button type="button" className="btn btn-ghost" disabled={saving} onClick={savePlan}>{planId ? '와드만 고쳐 두고 기록은 나중에' : '와드만 저장하고 기록은 나중에'}</button>}
       </>}
       {pre && <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} disabled={saving} onClick={savePlan}>{planId ? '와드 고치기' : '와드 넣어 두기'}</button>}

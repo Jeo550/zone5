@@ -29,7 +29,7 @@ export function History({ initial }: { initial?: string }) {
 
   return (
     <main className="screen">
-      <h1 className="h1">운동일지</h1>
+      <h1 className="h1">History</h1>
       <div className="card col" style={{ gap: 12 }}>
         <div className="between">
           <button type="button" className="btn btn-ghost" style={{ minHeight: 40 }} onClick={() => shift(-1)} aria-label="이전 달">‹</button>
@@ -72,8 +72,8 @@ export function History({ initial }: { initial?: string }) {
                 <button type="button" className="btn btn-light" onClick={() => go('record?again=' + w.id)}>이 WOD 다시 하기</button>
                 <div className="grid3">
                   <button type="button" className="btn" onClick={() => go('share?id=' + w.id)}>공유</button>
-                  <button type="button" className="btn" onClick={() => go('record?id=' + w.id)}>고치기</button>
-                  <button type="button" className="btn" style={{ color: 'var(--accent-text)' }} onClick={() => del(w)}>지우기</button>
+                  <button type="button" className="btn" onClick={() => go('record?id=' + w.id)}>Edit</button>
+                  <button type="button" className="btn" style={{ color: 'var(--accent-text)' }} onClick={() => del(w)}>Delete</button>
                 </div>
               </div>
             )}
