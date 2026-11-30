@@ -4,6 +4,8 @@ import { KIND, searchMoves, type MoveDef } from '../lib/movements';
 import { useLive, useSession, go } from '../App';
 import { TIMER_RESULT_KEY, TIMER_SETUP_KEY, type TimerSetup } from './Timer';
 import { BENCHMARKS, benchMoves, findBench, type Bench } from '../lib/benchmarks';
+import { WodImport } from '../WodImport';
+import type { ParsedWod } from '../lib/wodparse';
 import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel } from '../lib/util';
 
 const FORMATS = ['For Time', 'AMRAP', 'EMOM', 'Tabata', '근력'];
@@ -98,6 +100,16 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   const pickBench = (b: Bench) => {
     setName(b.name); setFormat(b.format); setSets(b.sets || 1); setSport('crossfit'); setRm(0); setTeam(1);
     setMoves(benchMoves(b, profile.gender)); setNameFocus(false);
+  };
+
+  // 붙여넣기·사진으로 읽은 와드 채우기
+  const applyParsed = (p: ParsedWod) => {
+    if (p.bench) { pickBench(p.bench); toast(p.bench.name + ' 벤치마크를 불러왔어요'); return; }
+    setSport('crossfit'); setFormat(p.format); setSets(p.sets || 1); setRm(p.rm || 0);
+    setCapMin(p.capMin ? String(p.capMin) : ''); setEvery(String(p.every || 1));
+    if (p.name) setName(p.name);
+    if (p.moves.length) setMoves(p.moves);
+    toast(p.unknown.length ? `채웠어요. 모르는 동작 ${p.unknown.length}개는 직접 추가로 넣었어요` : '와드를 채웠어요. 확인해 주세요');
   };
 
   const pickWod = (w: Workout) => {
@@ -202,6 +214,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
           ))}
         </div>
       )}
+
+      {!editId && <WodImport gender={profile.gender} onApply={applyParsed} />}
 
       <div className="seg" role="group" aria-label="종목">
         <button type="button" aria-pressed={sport === 'crossfit'} onClick={() => setSport('crossfit')}>CrossFit</button>
