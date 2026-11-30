@@ -154,7 +154,7 @@ export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { p
   };
   const resetProfile = async () => {
     if (!confirm(`${profile.name} 프로필과 기록을 모두 지우고 새로 시작할까요? 되돌릴 수 없어요.`)) return;
-    await db.transaction('rw', db.profiles, db.workouts, async () => { await db.workouts.where('profileId').equals(profile.id!).delete(); await db.profiles.delete(profile.id!); });
+    await db.transaction('rw', db.profiles, db.workouts, db.plans, async () => { await db.workouts.where('profileId').equals(profile.id!).delete(); await db.plans.where('profileId').equals(profile.id!).delete(); await db.profiles.delete(profile.id!); });
     location.reload();
   };
 

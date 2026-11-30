@@ -1,4 +1,4 @@
-import { db, type Workout } from '../lib/db';
+import { db, type Plan, type Workout } from '../lib/db';
 import { useMemo, useState } from 'react';
 import { InstallCard } from '../Install';
 import { levels, saveSeenLevels, seenLevels } from '../lib/level';
@@ -9,7 +9,7 @@ import { TitleBadge, markSeen, seenTitles } from './Titles';
 import { useLive, useSession, go } from '../App';
 import { lastBackup, runBackup } from './Settings';
 import { googleReady, lastGoogleBackup } from '../lib/google';
-import { setsLabel, feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
+import { addDays, moveText, setsLabel, feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
 
 export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void }) {
   return (
@@ -29,6 +29,7 @@ export function Home() {
   const { profile, toast } = useSession();
   const [lb, setLb] = useState(lastBackup);
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
+  const plans = useLive(() => db.plans.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Plan[]);
   const sorted = [...ws].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
   const t = today();
   const lv = useMemo(() => levels(ws, profile), [ws, profile]);
@@ -105,6 +106,25 @@ export function Home() {
           <button type="button" className="btn btn-light" style={{ minHeight: 40 }} onClick={async () => { if ((await runBackup()) !== 'cancelled') { setLb(Date.now()); toast('백업했어요'); } }}>백업</button>
         </div>
       )}
+
+      <section className="col" style={{ gap: 8 }}>
+        <div className="between"><h2 className="h2">오늘 할 와드</h2><a href="#/record?pre=1" className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>+ 미리 넣기</a></div>
+        {plans.length === 0
+          ? <a href="#/record?pre=1" className="card between" style={{ border: '1px dashed var(--line2)', textDecoration: 'none' }}><span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>오늘 와드 미리 넣어 두기</span><span className="small muted">운동 끝나고 결과만 넣으면 돼요</span></span><span className="muted">›</span></a>
+          : [...plans].sort((a, b) => a.date.localeCompare(b.date)).map((p) => (
+            <div key={p.id} className="card-accent col" style={{ gap: 8 }}>
+              <div className="between" style={{ alignItems: 'flex-start' }}>
+                <a href={'#/record?pre=1&plan=' + p.id} className="col" style={{ gap: 2, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
+                  <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>{p.date === t ? '오늘' : p.date === addDays(t, 1) ? '내일' : labelDate(p.date)} · {p.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {p.format}{setsLabel(p)}{p.capMin ? ` · ${p.format === 'AMRAP' ? '' : '캡 '}${p.capMin}분` : ''}</span>
+                  <span style={{ fontWeight: 800, fontSize: 18 }}>{p.name}</span>
+                  {p.moves.length > 0 && <span className="small muted">{p.moves.slice(0, 4).map(moveText).join(' / ')}{p.moves.length > 4 ? ` 외 ${p.moves.length - 4}개` : ''}</span>}
+                </a>
+                <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '0 6px' }} aria-label={p.name + ' 지우기'} onClick={async () => { if (confirm(`넣어 둔 와드 "${p.name}"를 지울까요?`)) { await db.plans.delete(p.id!); toast('지웠어요'); } }}>✕</button>
+              </div>
+              <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} onClick={() => go('record?plan=' + p.id)}>기록 넣기</button>
+            </div>
+          ))}
+      </section>
 
       {fb.map((f, i) => (
         <div key={i} className={f.tone === 'rest' ? 'card-accent' : 'card'} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

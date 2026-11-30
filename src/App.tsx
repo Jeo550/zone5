@@ -78,7 +78,7 @@ export function App() {
 
   let screen;
   switch (route.name) {
-    case 'record': screen = <Record editId={Number(route.params.get('id')) || undefined} date={route.params.get('d') || undefined} sport={route.params.get('s') || undefined} again={Number(route.params.get('again')) || undefined} resume={route.params.get('resume') === '1'} bench={route.params.get('bench') || undefined} key={route.params.toString()} />; break;
+    case 'record': screen = <Record editId={Number(route.params.get('id')) || undefined} date={route.params.get('d') || undefined} sport={route.params.get('s') || undefined} again={Number(route.params.get('again')) || undefined} resume={route.params.get('resume') === '1'} bench={route.params.get('bench') || undefined} plan={Number(route.params.get('plan')) || undefined} pre={route.params.get('pre') === '1'} key={route.params.toString()} />; break;
     case 'crossfit': screen = <CrossFit />; break;
     case 'hyrox': screen = <Hyrox />; break;
     case 'hyrox-race': screen = <HyroxRace />; break;
