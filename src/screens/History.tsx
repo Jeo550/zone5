@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
 import { Splits } from './Hyrox';
-import { setsLabel, displayResult, labelDate, moveText, parseYmd, today, ymd } from '../lib/util';
+import { wodName, setsLabel, displayResult, labelDate, moveText, parseYmd, today, ymd } from '../lib/util';
 
 export function History({ initial }: { initial?: string }) {
   const { profile, toast } = useSession();
@@ -55,7 +55,7 @@ export function History({ initial }: { initial?: string }) {
               <div className="between">
                 <span className="col" style={{ gap: 2 }}>
                   <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · Rx' : ' · 스케일'}{w.team && w.team > 1 ? ' · 2인 팀' : ''}{w.capMin && w.format === 'For Time' ? ` · 캡 ${w.capMin}분` : ''}{w.durationMin ? ` · ${w.durationMin}분` : ''}</span>
-                  <span style={{ fontWeight: 900, fontSize: 18 }}>{w.name}</span>
+                  <span style={{ fontWeight: 900, fontSize: 18 }}>{wodName(w)}</span>
                   {w.best?.length ? <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span className="display" style={{ letterSpacing: 1 }}>NEW BEST</span> · {w.best.map((b) => `${b.name} ${b.lb}lb`).join(', ')}</span> : null}
                 </span>
                 <span className="row">{w.pr && <span className="pr">PR</span>}<span className="num" style={{ fontSize: 22 }}>{displayResult(w.format, w.result) || '-'}</span></span>

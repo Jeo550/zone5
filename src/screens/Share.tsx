@@ -4,7 +4,7 @@ import { levels } from '../lib/level';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
-import { compareText, displayResult, labelDate, moveText, musclesOf, sameWod, streak } from '../lib/util';
+import { compareText, displayResult, labelDate, moveName, wodName, moveText, musclesOf, sameWod, streak } from '../lib/util';
 
 const W = 1080;
 const OFF = '#EDEBE7';
@@ -139,7 +139,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
   if (o.muscles) { const ms = musclesOf(w); if (ms.length) extras.push(ms.join(' · ')); }
   if (o.streak && st > 1) extras.push(`${st}일 연속`);
   const res = displayResult(w.format, w.result) || w.format.toUpperCase();
-  const nm = (w.name || w.format).toUpperCase();
+  const nm = wodName(w).toUpperCase();
   const showPR = o.pr && w.pr;
 
   const pr = (x: number, y: number, align: 'left' | 'center' | 'right', bg = accent, tc = onAccent) => {
@@ -209,7 +209,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     for (const mv of w.moves.slice(0, 7)) {
       const unit = mv.kind === 'd' ? 'm' : mv.kind === 'c' ? 'cal' : '';
       const amt = /^\d+$/.test(mv.amount) ? mv.amount + unit : mv.amount;
-      rows.push([mv.name.toUpperCase(), [mv.kg ? mv.kg + 'lb' : '', amt].filter(Boolean).join(' · ')]);
+      rows.push([moveName(mv).toUpperCase(), [mv.kg ? mv.kg + 'lb' : '', amt].filter(Boolean).join(' · ')]);
     }
     if (o.muscles) { const ms = musclesOf(w); if (ms.length) rows.push(['MUSCLES', ms.slice(0, 3).join(' · ')]); }
     if (o.level && level) rows.push(['LEVEL', level.replace(/^.*LV\./, 'LV.')]);
@@ -661,7 +661,7 @@ export function Share({ id }: { id: number }) {
       <AbilityUpCard id={w.id!} />
       {sorted.length > 1 && (
         <div className="chips" style={{ flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: 2 }}>
-          {sorted.slice(0, 8).map((x) => <button key={x.id} type="button" className="chip" style={{ whiteSpace: 'nowrap' }} aria-pressed={x.id === w.id} onClick={() => go('share?id=' + x.id)}>{x.name}</button>)}
+          {sorted.slice(0, 8).map((x) => <button key={x.id} type="button" className="chip" style={{ whiteSpace: 'nowrap' }} aria-pressed={x.id === w.id} onClick={() => go('share?id=' + x.id)}>{wodName(x)}</button>)}
         </div>
       )}
       <div className="seg" role="group" aria-label="만들 것">

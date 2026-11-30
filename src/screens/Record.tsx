@@ -9,6 +9,7 @@ import { TIMER_RESULT_KEY, TIMER_SETUP_KEY, type TimerSetup } from './Timer';
 import { BENCHMARKS, benchMoves, findBench, type Bench } from '../lib/benchmarks';
 import { WodImport } from '../WodImport';
 import type { ParsedWod } from '../lib/wodparse';
+import { moveName } from '../lib/util';
 import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel } from '../lib/util';
 
 const FORMATS = ['For Time', 'AMRAP', 'EMOM', 'Tabata', '근력'];
@@ -163,7 +164,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   const pick = (m: MoveDef) => { setPending(m); setAmount(''); setKg(''); setQ(''); };
   const addMove = () => {
     if (!pending) return;
-    setMoves([...moves, { key: pending.key, name: pending.ko, kind: pending.kind, amount: amount.trim(), kg: KIND[pending.kind].weight && kg.trim() ? kg.trim() : undefined }]);
+    setMoves([...moves, { key: pending.key, name: pending.en || pending.ko, kind: pending.kind, amount: amount.trim(), kg: KIND[pending.kind].weight && kg.trim() ? kg.trim() : undefined }]);
     setPending(null);
   };
   const toggleTag = (t: string) => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
@@ -283,12 +284,12 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
           <div key={i} className="list-row">
             <span className="num muted" style={{ width: 20 }}>{i + 1}</span>
             <span style={{ flex: 1 }}>{moveText(m)}</span>
-            <button type="button" className="btn-ghost btn" style={{ minHeight: 40, padding: '0 8px' }} aria-label={m.name + ' 빼기'} onClick={() => setMoves(moves.filter((_, j) => j !== i))}>✕</button>
+            <button type="button" className="btn-ghost btn" style={{ minHeight: 40, padding: '0 8px' }} aria-label={moveName(m) + ' 빼기'} onClick={() => setMoves(moves.filter((_, j) => j !== i))}>✕</button>
           </div>
         ))}
         {pending ? (
           <div className="card col" style={{ gap: 10, border: '1px solid var(--accent-border)' }}>
-            <div className="between"><span style={{ fontWeight: 700 }}>{pending.ko} <span className="muted small">{pending.en}</span></span><button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={() => setPending(null)}>취소</button></div>
+            <div className="between"><span style={{ fontWeight: 700 }}>{pending.en || pending.ko} <span className="muted small">{pending.en ? pending.ko : ''}</span></span><button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={() => setPending(null)}>취소</button></div>
             <span className="small muted">{KIND[pending.kind].hint}{KIND[pending.kind].weight ? ' · 라운드마다 무게가 다르면 쉼표로 (95,115,135), 소수점도 돼요' : ''}</span>
             <div className={KIND[pending.kind].weight ? 'grid2' : ''}>
               <label className="label">{KIND[pending.kind].amountLabel}<input ref={amountRef} className="num" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={KIND[pending.kind].ph} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>
@@ -301,7 +302,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="동작 검색: 한 글자만 쳐도 돼요 (예: ㅅ, 스, th)" aria-label="동작 검색" />
             {sugg.length > 0 && (
               <div className="suggest">
-                {sugg.map((m) => <button key={m.key} type="button" onClick={() => pick(m)}><span><b>{m.ko}</b> <span className="muted small">{m.en}</span></span><span className="tag">{KIND[m.kind].label}</span></button>)}
+                {sugg.map((m) => <button key={m.key} type="button" onClick={() => pick(m)}><span><b>{m.en || m.ko}</b> <span className="muted small">{m.ko}</span></span><span className="tag">{KIND[m.kind].label}</span></button>)}
               </div>
             )}
             {q.trim() && sugg.length === 0 && (
@@ -354,8 +355,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       <section className="col" style={{ gap: 8 }}>
         <h2 className="h2">오늘의 피드백</h2>
         <div className="chips">{TAGS.map((t) => <button key={t} type="button" className="chip" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>{t}</button>)}</div>
-        <label className="label">잘한 점<textarea value={good} onChange={(e) => setGood(e.target.value)} placeholder="예: 스러스터 언브로큰 유지" /></label>
-        <label className="label">아쉬운 점<textarea value={bad} onChange={(e) => setBad(e.target.value)} placeholder="예: 풀업 2라운드에서 끊김" /></label>
+        <label className="label">잘한 점<textarea value={good} onChange={(e) => setGood(e.target.value)} placeholder="예: Thruster 언브로큰 유지" /></label>
+        <label className="label">아쉬운 점<textarea value={bad} onChange={(e) => setBad(e.target.value)} placeholder="예: Pull-up 2라운드에서 끊김" /></label>
         <label className="label">다음엔<textarea value={next} onChange={(e) => setNext(e.target.value)} placeholder="같은 WOD를 다시 하면 여기 적은 게 먼저 보여요" /></label>
       </section>
 

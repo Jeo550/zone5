@@ -401,5 +401,5 @@ function pushMove(p: ParsedWod, r: Line, scheme: string, g: G) {
     const x = weightFor(r.w, g, smallKey(def.key));
     kg = x.v || undefined; if (x.conv) p.converted = true;
   }
-  p.moves.push({ key: def.key, name: def.ko, kind: def.kind, amount: r.amount || scheme || '', kg });
+  p.moves.push({ key: def.key, name: def.en, kind: def.kind, amount: r.amount || scheme || '', kg });
 }

@@ -16,7 +16,7 @@ export function groupLifts(ws: Workout[]): Map<string, Lift> {
     const v = numOf(w.result); if (!v) continue;
     const mk = w.moves[0]?.key;
     const key = mk && findMove(mk) ? mk : 'n:' + w.name.replace(/\s*\d+RM$/i, '').trim().toLowerCase();
-    const name = (mk && findMove(mk)?.ko) || w.moves[0]?.name || w.name.replace(/\s*\d+RM$/i, '').trim();
+    const name = (mk && findMove(mk)?.en) || w.moves[0]?.name || w.name.replace(/\s*\d+RM$/i, '').trim();
     if (!map.has(key)) map.set(key, { key, name, recs: [] });
     map.get(key)!.recs.push({ w, date: w.date, rm: w.rm || 0, v });
   }
@@ -44,8 +44,8 @@ export const isLoadMove = (key: string) => findMove(key)?.kind === 'w';
 export function loadsOf(w: Workout): Map<string, { name: string; lb: number; reps: number }> {
   const out = new Map<string, { name: string; lb: number; reps: number }>();
   const put = (key: string, name: string, lb: number, reps: number) => { const o = out.get(key); if (lb > 0 && (!o || lb > o.lb)) out.set(key, { name, lb, reps }); };
-  for (const m of w.moves) if (isLoadMove(m.key)) put(m.key, findMove(m.key)?.ko || m.name, maxLb(m.kg), setReps(m.amount));
-  if (w.format === '근력' && w.result && w.moves[0] && isLoadMove(w.moves[0].key)) put(w.moves[0].key, findMove(w.moves[0].key)?.ko || w.moves[0].name, numOf(w.result), w.rm || 1);
+  for (const m of w.moves) if (isLoadMove(m.key)) put(m.key, findMove(m.key)?.en || m.name, maxLb(m.kg), setReps(m.amount));
+  if (w.format === '근력' && w.result && w.moves[0] && isLoadMove(w.moves[0].key)) put(w.moves[0].key, findMove(w.moves[0].key)?.en || w.moves[0].name, numOf(w.result), w.rm || 1);
   return out;
 }
 

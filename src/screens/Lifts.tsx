@@ -30,7 +30,7 @@ export function LiftSection({ ws }: { ws: Workout[] }) {
       <div className="card" style={{ padding: 0 }}>
         {keys.map((k) => {
           const l = lifts.get(k); const b = bestOne(l); const isOpen = open === k;
-          const name = l?.name || findMove(k)?.ko || k;
+          const name = findMove(k)?.en || l?.name || k;
           const first = l?.recs.find((r) => r.rm === 1), up = b && !b.est && first && b.v > first.v ? b.v - first.v : 0;
           return (
             <div key={k} style={{ borderBottom: '1px solid var(--line)' }}>
@@ -51,7 +51,7 @@ export function LiftSection({ ws }: { ws: Workout[] }) {
         {!showAll && rest.length > keys.length - recorded.length && <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={() => setShowAll(true)}>동작 더 보기</button>}
         <div className="col" style={{ padding: '10px 16px 14px', gap: 6 }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="다른 동작 찾기 (예: ㅅㄹ, 스러스터)" aria-label="다른 동작 찾기" />
-          {hits.length > 0 && <div className="chips">{hits.map((m) => <button key={m.key} type="button" className="chip" onClick={() => pick(m.key)}>{m.ko}</button>)}</div>}
+          {hits.length > 0 && <div className="chips">{hits.map((m) => <button key={m.key} type="button" className="chip" onClick={() => pick(m.key)}>{m.en}</button>)}</div>}
           {q && !hits.length && <span className="small muted">무게를 드는 동작 중에 찾지 못했어요.</span>}
         </div>
       </div>
@@ -85,7 +85,7 @@ function LiftDetail({ k, name, lift }: { k: string; name: string; lift?: Lift })
     const def = findMove(k);
     const w: Workout = {
       profileId: profile.id!, date: day, sport: 'crossfit', format: '근력', name: `${name} ${rm}RM`, result: String(v), rm,
-      rx: true, moves: def ? [{ key: def.key, name: def.ko, kind: 'w', amount: String(rm), kg: String(v) }] : [], tags: [], good: '', bad: '', next: '', pr, createdAt: Date.now()
+      rx: true, moves: def ? [{ key: def.key, name: def.en, kind: 'w', amount: String(rm), kg: String(v) }] : [], tags: [], good: '', bad: '', next: '', pr, createdAt: Date.now()
     };
     await db.workouts.add(w);
     setKg(''); setSaving(false); setTab(rm);
