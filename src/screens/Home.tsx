@@ -122,9 +122,9 @@ export function Home() {
       )}
 
       <section className="col" style={{ gap: 8 }}>
-        <div className="between"><h2 className="h2">오늘 할 와드</h2><a href="#/record?pre=1" className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>+ 미리 넣기</a></div>
+        <div className="between"><h2 className="h2">Today's WOD</h2><a href="#/record?pre=1" className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>+ 미리 넣기</a></div>
         {plans.length === 0
-          ? <a href="#/record?pre=1" className="card between" style={{ border: '1px dashed var(--line2)', textDecoration: 'none' }}><span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>오늘 와드 미리 넣어 두기</span><span className="small muted">운동 끝나고 결과만 넣으면 돼요</span></span><span className="muted">›</span></a>
+          ? <a href="#/record?pre=1" className="card between" style={{ border: '1px dashed var(--line2)', textDecoration: 'none' }}><span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>Add Today's WOD</span><span className="small muted">운동 끝나고 결과만 넣으면 돼요</span></span><span className="muted">›</span></a>
           : [...plans].sort((a, b) => a.date.localeCompare(b.date)).map((p) => (
             <div key={p.id} className="card-accent col" style={{ gap: 8 }}>
               <div className="between" style={{ alignItems: 'flex-start' }}>
@@ -135,7 +135,7 @@ export function Home() {
                 </a>
                 <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '0 6px' }} aria-label={p.name + ' 지우기'} onClick={async () => { if (confirm(`넣어 둔 와드 "${p.name}"를 지울까요?`)) { await db.plans.delete(p.id!); toast('지웠어요'); } }}>✕</button>
               </div>
-              <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} onClick={() => go('record?plan=' + p.id)}>기록 넣기</button>
+              <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} onClick={() => go('record?plan=' + p.id)}>Add Result</button>
             </div>
           ))}
       </section>
@@ -167,7 +167,7 @@ export function Home() {
       </section>
 
       <section className="col" style={{ gap: 0 }}>
-        <div className="between" style={{ marginBottom: 4 }}><h2 className="h2">최근 기록</h2>{sorted.length > 0 && <a href="#/history" className="small muted">전체 보기</a>}</div>
+        <div className="between" style={{ marginBottom: 4 }}><h2 className="h2">RECENT</h2>{sorted.length > 0 && <a href="#/history" className="small muted">See All</a>}</div>
         {sorted.length === 0
           ? <div className="empty">첫 WOD를 기록해 보세요.<a href="#/record" className="btn btn-primary" style={{ width: '100%' }}>오늘 운동 기록하기</a></div>
           : sorted.slice(0, 5).map((w) => <WorkoutRow key={w.id} w={w} onClick={() => go('history?d=' + w.date)} />)}

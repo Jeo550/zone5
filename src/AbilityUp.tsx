@@ -16,7 +16,7 @@ export function AbilityUpCard({ id }: { id: number }) {
     <div className="card col" style={{ gap: 12, border: '1px solid var(--accent-border)', background: 'var(--accent-bg)' }}>
       <div className="between">
         <span className="display" style={{ fontSize: 22, letterSpacing: 1 }}>{bests.length ? 'NEW BEST' : 'ABILITY UP'}</span>
-        <button type="button" className="btn btn-ghost" style={{ minHeight: 32 }} onClick={close} aria-label="닫기">닫기</button>
+        <button type="button" className="btn btn-ghost" style={{ minHeight: 32 }} onClick={close} aria-label="Close">Close</button>
       </div>
       {bests.length > 0 && (
         <div className="col" style={{ gap: 6 }}>
@@ -48,7 +48,7 @@ export function AbilityUpCard({ id }: { id: number }) {
               </span>
             </div>
           ))}
-          {o1 !== null && o0 !== o1 && <span className="small muted">종합 {o0 ?? '—'} → <b style={{ color: 'var(--text)' }}>{o1}</b></span>}
+          {o1 !== null && o0 !== o1 && <span className="small muted">OVERALL {o0 ?? '—'} → <b style={{ color: 'var(--text)' }}>{o1}</b></span>}
         </div>
       )}
       <a href="#/settings" className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>내 능력·1RM 보기 ›</a>

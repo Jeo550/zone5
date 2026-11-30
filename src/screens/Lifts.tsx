@@ -26,7 +26,7 @@ export function LiftSection({ ws }: { ws: Workout[] }) {
 
   return (
     <section className="col" style={{ gap: 8 }}>
-      <div className="between"><h2 className="h2">1RM · 무게 기록</h2><span className="small muted">{lifts.size}개 동작</span></div>
+      <div className="between"><h2 className="h2">1RM · LIFTS</h2><span className="small muted">{lifts.size}개 동작</span></div>
       <div className="card" style={{ padding: 0 }}>
         {keys.map((k) => {
           const l = lifts.get(k); const b = bestOne(l); const isOpen = open === k;
@@ -132,7 +132,7 @@ function LiftDetail({ k, name, lift }: { k: string; name: string; lift?: Lift })
           <label className="label">무게 (lb)<input className="num" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.]/g, ''))} placeholder="예: 225" style={{ fontSize: 20 }} /></label>
           <label className="label">날짜<input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value || today())} /></label>
         </div>
-        <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>저장하기</button>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={saving}>Save</button>
       </div>
 
       {recs.length > 0 && (

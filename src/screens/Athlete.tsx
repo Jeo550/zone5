@@ -47,14 +47,14 @@ export function AthleteCard() {
   return (
     <section className="col" style={{ gap: 12 }}>
       <div className="card col" style={{ gap: 6, border: '1px solid var(--accent-border)', background: 'var(--accent-bg)' }}>
-        <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>내 선수 성향</span>
+        <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>ATHLETE TYPE</span>
         <span className="col" style={{ gap: 2 }}><span style={{ fontSize: 26, fontWeight: 900, lineHeight: 1.2 }}>{a.type.name}</span><span className="display" style={{ fontSize: 15, color: 'var(--muted)', letterSpacing: 1 }}>{a.type.en.toUpperCase()}</span></span>
         <span className="small" style={{ color: 'var(--text2)', lineHeight: 1.5 }}>{a.type.desc}</span>
         {a.tags.length > 0 && <div className="chips" style={{ marginTop: 4 }}>{a.tags.map((t) => <span key={t} className="tag">#{t}</span>)}</div>}
       </div>
 
       <div className="card col" style={{ gap: 8 }}>
-        <div className="between"><h2 className="h2">강점·약점</h2>{a.overall !== null && <span className="small muted">종합 <b className="num" style={{ color: 'var(--text)', fontSize: 18 }}>{a.overall}</b></span>}</div>
+        <div className="between"><h2 className="h2">STRENGTHS</h2>{a.overall !== null && <span className="small muted">OVERALL <b className="num" style={{ color: 'var(--text)', fontSize: 18 }}>{a.overall}</b></span>}</div>
         <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={FEATURES.averages ? avg : undefined} />
         {FEATURES.averages && <span className="small muted" style={{ textAlign: 'center', fontSize: 11 }}><span style={{ color: 'var(--accent-line)' }}>■</span> 나 · <span style={{ letterSpacing: -1 }}>- - -</span> {band.label} 평균</span>}
         {(a.strong || a.weak) && <span className="small muted" style={{ textAlign: 'center' }}>{a.strong && <>강점 <b style={{ color: 'var(--text)' }}>{a.strong}</b></>}{a.strong && a.weak && ' · '}{a.weak && <>보완 <b style={{ color: 'var(--accent-text)' }}>{a.weak}</b></>}</span>}
@@ -161,7 +161,7 @@ function LiftGrowth({ ws, k }: { ws: Workout[]; k: string }) {
   return (
     <div className="col" style={{ gap: 6, padding: '6px 0 8px' }} onClick={(e) => e.stopPropagation()}>
       <div className="between">
-        <span className="small muted">와드에서 든 무게</span>
+        <span className="small muted">WOD LOADS</span>
         <span className="small">1RM <b className="num" style={{ fontSize: 16 }}>{one ? one.v : '—'}</b>{one && <span className="muted">lb{one.est ? ' (추정)' : ''}</span>}</span>
       </div>
       {pts.length ? <LiftChart pts={pts} height={150} /> : <span className="small muted">와드에서 이 동작을 무게와 함께 기록하면 그래프가 그려져요.</span>}
