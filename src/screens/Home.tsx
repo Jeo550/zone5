@@ -19,6 +19,7 @@ export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void })
       <span className="col" style={{ flex: 1, gap: 0, minWidth: 0 }}>
         <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.name || w.format}</span>
         <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · Rx' : ' · 스케일'}{w.team && w.team > 1 ? ' · 2인 팀' : ''}{w.capMin && w.format === 'For Time' ? ` · 캡 ${w.capMin}분` : ''}</span>
+        {w.best?.length ? <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span className="display" style={{ letterSpacing: 1 }}>NEW BEST</span> · {w.best.map((b) => `${b.name} ${b.lb}lb`).join(', ')}</span> : null}
       </span>
       {w.pr && <span className="pr">PR</span>}
       <span className="num" style={{ fontSize: 17 }}>{displayResult(w.format, w.result) || '-'}</span>

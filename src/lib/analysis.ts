@@ -218,9 +218,9 @@ function pickType({ sc, sorted, overall, total, shortB, longB }: { sc: (d: Domai
 }
 
 // 저장 전후 능력 변화
-export interface AbilityUp { id: number; rows: { d: Domain; from: number | null; to: number }[]; overall: [number | null, number | null] }
-export function abilityDelta(before: Analysis, after: Analysis, id: number): AbilityUp | null {
+export interface AbilityUp { id: number; rows: { d: Domain; from: number | null; to: number }[]; overall: [number | null, number | null]; bests?: { name: string; prev: number; now: number }[]; retest?: { name: string; one: number; est: number }[] }
+export function abilityDelta(before: Analysis, after: Analysis, id: number): AbilityUp {
   const rows = after.domains.filter((x) => x.score !== null).map((x) => ({ d: x.d, from: before.domains.find((y) => y.d === x.d)?.score ?? null, to: x.score! })).filter((r) => r.from === null || r.to > r.from);
-  return rows.length ? { id, rows, overall: [before.overall, after.overall] } : null;
+  return { id, rows, overall: [before.overall, after.overall] };
 }
 export const ABILITY_UP_KEY = 'zone5-ability-up';

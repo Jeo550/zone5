@@ -11,7 +11,7 @@ export type Tier = 'b' | 's' | 'g' | 'p' | 'l';
 export const TIER_NAME: Record<Tier, string> = { b: '브론즈', s: '실버', g: '골드', p: '플래티넘', l: '레전드' };
 export type Cat = '꾸준함' | '벤치마크' | '근력' | '역도' | '체조' | '엔진' | '볼륨' | '하이록스' | '평균 비교' | '미션' | '히든';
 export const CATS: Cat[] = ['꾸준함', '벤치마크', '근력', '역도', '체조', '엔진', '볼륨', '하이록스', '평균 비교', '미션', '히든'];
-export const shownCats = (): Cat[] => CATS.filter((c) => (FEATURES.missions || c !== '미션') && (FEATURES.hyrox || c !== '하이록스'));
+export const shownCats = (): Cat[] => CATS.filter((c) => (FEATURES.missions || c !== '미션') && (FEATURES.hyrox || c !== '하이록스') && (FEATURES.averages || c !== '평균 비교'));
 
 export interface Title { id: string; name: string; cat: Cat; tier: Tier; desc: string; hidden?: boolean; test: (s: Stats) => boolean; prog?: (s: Stats) => [number, number] }
 
@@ -287,7 +287,7 @@ H('allround', '육각형', 'p', '근력·역도·체조·엔진 동작을 모두
 H('zero', '시작이 반', 'b', '앱을 깔고 첫 기록', (s) => s.total >= 1);
 
 // 미션을 끄면 미션 수식어도 숨긴다
-export const TITLES = T.filter((t) => (FEATURES.missions || t.cat !== '미션') && (FEATURES.hyrox || t.cat !== '하이록스'));
+export const TITLES = T.filter((t) => (FEATURES.missions || t.cat !== '미션') && (FEATURES.hyrox || t.cat !== '하이록스') && (FEATURES.averages || t.cat !== '평균 비교'));
 
 // 성별 보정: 벤치마크·하이록스 기준은 남자 값, 여자는 BENCH_ELITE 비율로
 let curGender: 'm' | 'f' = 'm';

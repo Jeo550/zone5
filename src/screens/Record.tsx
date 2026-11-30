@@ -1,3 +1,4 @@
+import { newBests, retests } from '../lib/lifts';
 import { abilityDelta, analyze, ABILITY_UP_KEY } from '../lib/analysis';
 import { FEATURES } from '../lib/features';
 import { useEffect, useRef, useState } from 'react';
@@ -182,14 +183,16 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       durationMin: Number(duration) || undefined, rx, moves, tags, good: good.trim(), bad: bad.trim(), next: next.trim(), pr,
       createdAt: Date.now()
     };
+    const bests = newBests(all, { ...w, id: editId || undefined }), again = retests(all, { ...w, id: editId || undefined });
+    w.best = bests.length ? bests.map((b) => ({ name: b.name, lb: b.now })) : undefined;
     let id: number;
     if (editId) { const { createdAt: _c, ...rest } = w; void _c; await db.workouts.update(editId, rest); id = editId; }
     else id = (await db.workouts.add(w)) as number;
     if (planId && !editId) await db.plans.delete(planId);
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     try { // 저장 전후 능력 비교 → 공유 화면에서 보여 줌
-      const up = abilityDelta(analyze(all, profile.gender), analyze([...all.filter((x) => x.id !== id), { ...w, id }], profile.gender), id);
-      if (up) sessionStorage.setItem(ABILITY_UP_KEY, JSON.stringify(up)); else sessionStorage.removeItem(ABILITY_UP_KEY);
+      const up = { ...abilityDelta(analyze(all, profile.gender), analyze([...all.filter((x) => x.id !== id), { ...w, id }], profile.gender), id), bests, retest: again };
+      if (up.rows.length || bests.length || again.length) sessionStorage.setItem(ABILITY_UP_KEY, JSON.stringify(up)); else sessionStorage.removeItem(ABILITY_UP_KEY);
     } catch { /* ignore */ }
     toast(pr ? '새 PR이에요! 🔥' : '저장했어요');
     go('share?id=' + id);
