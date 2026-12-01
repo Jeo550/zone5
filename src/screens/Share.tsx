@@ -4,6 +4,7 @@ import { levels } from '../lib/level';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
+import { drawOverlay, PRESET_COUNT, PRESET_ICONS } from './overlay';
 import { compareText, displayResult, labelDate, moveName, wodName, moveText, musclesOf, sameWod, streak } from '../lib/util';
 
 const W = 1080;
@@ -25,7 +26,7 @@ const TPLS: { k: Tpl; label: string; hint: string }[] = [
   { k: 'bottom', label: '기본', hint: '아래에 WOD와 기록' },
   { k: 'poster', label: '포스터', hint: '화면을 넘치는 거대한 숫자' },
   { k: 'receipt', label: '영수증', hint: '동작·무게를 줄마다, 맨 아래 합계' },
-  { k: 'splits', label: '구간 그래프', hint: '하이록스 16구간 막대' },
+  // 하이록스 보류(2026-12-01)로 구간 그래프는 목록에서 뺌 → 일반 템플릿은 딱 10개 (그리는 코드는 남겨 둠)
   { k: 'minimal', label: '미니멀', hint: '얇은 선과 작은 글씨' },
   { k: 'stamp', label: '스탬프', hint: '둥근 도장 안에 기록' },
   { k: 'vertical', label: '세로', hint: '기록을 세로로 길게' },
@@ -53,9 +54,10 @@ const PALETTE: Record<Color, { fg: string; accent: string; onAccent: string }> =
   burgundy: { fg: BURG_TEXT, accent: OFF, onAccent: BURGUNDY },
   black: { fg: INK, accent: BURGUNDY, onAccent: OFF }
 };
-type Mode = 'photo' | 'sticker';
+type Mode = 'overlay' | 'photo' | 'sticker';
+const MODES: { k: Mode; label: string }[] = [{ k: 'overlay', label: 'Photo' }, { k: 'photo', label: 'Template' }, { k: 'sticker', label: 'Sticker' }];
 
-const KEY = { tpl: 'zone5-share-tpl', ratio: 'zone5-share-ratio', color: 'zone5-share-color' };
+const KEY = { tpl: 'zone5-share-tpl', ratio: 'zone5-share-ratio', color: 'zone5-share-color', mode: 'zone5-share-mode', preset: 'zone5-share-preset' };
 function stored<T extends string>(key: string, ok: readonly T[], def: T): T {
   try { const v = localStorage.getItem(key) as T; return ok.includes(v) ? v : def; } catch { return def; }
 }
@@ -479,7 +481,10 @@ export function Share({ id }: { id: number }) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [tone, setTone] = useState(0);
   const [ts, setTs] = useState(1);
-  const [mode, setMode] = useState<Mode>('photo');
+  const [mode, setModeState] = useState<Mode>(() => stored(KEY.mode, MODES.map((m) => m.k), 'overlay'));
+  const setMode = (m: Mode) => { setModeState(m); keep(KEY.mode, m); };
+  const [preset, setPresetState] = useState<number>(() => { const n = Number(stored(KEY.preset, Array.from({ length: PRESET_COUNT }, (_, i) => String(i)), '0')); return n; });
+  const setPreset = (n: number) => { setPresetState(n); keep(KEY.preset, String(n)); };
   const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, level: false, moves: false, muscles: false, streak: false, date: false, logo: true });
   const [tpl, setTplState] = useState<Tpl>(() => stored(KEY.tpl, TPLS.map((t) => t.k), 'bottom'));
   const [ratio, setRatioState] = useState<Ratio>(() => stored(KEY.ratio, RATIOS.map((r) => r.k), '9:16'));
@@ -506,9 +511,10 @@ export function Share({ id }: { id: number }) {
   const src = useMemo(() => (img ? prepare(img, bw) : null), [img, bw]);
   const H = RATIOS.find((r) => r.k === ratio)!.h;
   const sticker = mode === 'sticker';
+  const overlay = mode === 'overlay';
   const hasSplits = !!(w && w.sport === 'hyrox' && w.splits?.length);
-  const tplList = TPLS.filter((t) => t.k !== 'splits' || hasSplits);
-  const tplNow: Tpl = tpl === 'splits' && !hasSplits ? 'bottom' : tpl;
+  const tplList = TPLS;
+  const tplNow: Tpl = TPLS.some((t) => t.k === tpl) ? tpl : 'bottom';
   const meta = useMemo<Meta>(() => {
     if (!ws || !w) return { level: lvText };
     const prev = ws.filter((x) => x.id !== w.id && sameWod(x, w) && (x.date < w.date || (x.date === w.date && x.createdAt < w.createdAt)) && x.result).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt))[0];
@@ -525,7 +531,10 @@ export function Share({ id }: { id: number }) {
     ready.current = null;
     const work = workRef.current || (workRef.current = document.createElement('canvas'));
     const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone, ts };
-    draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tplNow, look, meta).then(() => {
+    const drawn = overlay
+      ? drawOverlay(work, w, src, { H, zoom, ox: pan.x, oy: pan.y, tone, ts }, preset)
+      : draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tplNow, look, meta);
+    drawn.then(() => {
       if (!alive || !viewRef.current) return;
       const view = viewRef.current;
       if (sticker) stickerize(work, view, o.logo, o.date ? w.date.replace(/-/g, '.') : '', color);
@@ -538,11 +547,11 @@ export function Share({ id }: { id: number }) {
     });
     return () => { alive = false; clearTimeout(prepT); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w?.id, w?.result, src, o, st, tplNow, meta, H, sticker, color, zoom, pan, tone, ts]);
+  }, [w?.id, w?.result, src, o, st, tplNow, meta, H, sticker, overlay, preset, color, zoom, pan, tone, ts]);
 
   // 템플릿 고르기용 작은 미리보기 (사진·글자색·비율이 바뀔 때만 다시 그림)
   useEffect(() => {
-    if (!w) return;
+    if (!w || overlay) return;
     let alive = true;
     const t = setTimeout(async () => {
       const big = document.createElement('canvas'), small = document.createElement('canvas');
@@ -559,13 +568,13 @@ export function Share({ id }: { id: number }) {
     }, 300);
     return () => { alive = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w?.id, w?.result, src, o, st, meta, H, sticker, color, tone, ts, hasSplits]);
+  }, [w?.id, w?.result, src, o, st, meta, H, sticker, overlay, color, tone, ts, hasSplits]);
 
   const resetPhoto = () => { setZoom(1); setPan({ x: 0, y: 0 }); setTone(0); };
   const onPhoto = (f: File) => {
     const url = URL.createObjectURL(f);
     const im = new Image();
-    im.onload = () => { setImg(im); resetPhoto(); setMode('photo'); };
+    im.onload = () => { setImg(im); resetPhoto(); if (sticker) setMode('overlay'); };
     im.src = url;
   };
 
@@ -665,8 +674,7 @@ export function Share({ id }: { id: number }) {
         </div>
       )}
       <div className="seg" role="group" aria-label="만들 것">
-        <button type="button" aria-pressed={!sticker} onClick={() => setMode('photo')}>Photo Card</button>
-        <button type="button" aria-pressed={sticker} onClick={() => setMode('sticker')}>Sticker</button>
+        {MODES.map((m) => <button key={m.k} type="button" aria-pressed={mode === m.k} onClick={() => setMode(m.k)}>{m.label}</button>)}
       </div>
       {!sticker && (
         <div className="seg" role="group" aria-label="비율">
@@ -683,6 +691,21 @@ export function Share({ id }: { id: number }) {
         />
       </div>
 
+      {overlay ? (
+        <section className="col" style={{ gap: 6 }}>
+          <span className="small muted">Layout · {PRESET_COUNT}</span>
+          <div role="group" aria-label="레이아웃" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+            {PRESET_ICONS.map((icon, i) => (
+              <button key={i} type="button" aria-label={`레이아웃 ${i + 1}`} aria-pressed={preset === i} onClick={() => setPreset(i)}
+                style={{ aspectRatio: '3 / 4', padding: 0, borderRadius: 6, background: preset === i ? '#1a0a0d' : '#0b0a09', border: `1.5px solid ${preset === i ? BURG_TEXT : '#3a3734'}`, position: 'relative' }}>
+                <svg viewBox="0 0 30 37" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+                  {icon.map(([x, y, w2, h2, c], j) => <rect key={j} x={x} y={y} width={w2} height={h2} fill={c || OFF} />)}
+                </svg>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : (
       <section className="col" style={{ gap: 6 }}>
         <div className="between"><span className="small muted">Template · {tplList.length}</span><span className="small muted">{TPLS.find((t) => t.k === tplNow)?.hint}</span></div>
         <div role="group" aria-label="템플릿" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, scrollSnapType: 'x proximity' }}>
@@ -697,6 +720,7 @@ export function Share({ id }: { id: number }) {
           ))}
         </div>
       </section>
+      )}
       {sticker ? (
         <span className="small muted">배경 없는 스티커예요. 인스타 스토리에서 내 사진을 고른 뒤 ① 복사했으면 글자 칸을 길게 눌러 붙여넣기, ② 저장했으면 스티커 → 사진에서 골라요.</span>
       ) : (
@@ -712,7 +736,7 @@ export function Share({ id }: { id: number }) {
               <label className="label">크기
                 <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => { const z = +e.target.value; setZoom(z); setPan((p) => clampPan(p.x, p.y, z)); }} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY }} />
               </label>
-              <label className="label">{color === 'black' ? '사진 밝게' : '사진 어둡게'}
+              <label className="label">{!overlay && color === 'black' ? '사진 밝게' : '사진 어둡게'}
                 <input type="range" min={0} max={0.7} step={0.01} value={tone} onChange={(e) => setTone(+e.target.value)} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY }} />
               </label>
               <div className="chips">
@@ -733,7 +757,7 @@ export function Share({ id }: { id: number }) {
           <button type="button" className="chip" aria-label="글씨 크게" onClick={() => setTs((v) => Math.min(1.5, +(v + 0.1).toFixed(2)))}>+</button>
         </div>
       </label>
-      <div className="between">
+      {!overlay && <div className="between">
         <span className="small muted">글자 색</span>
         <div className="row" style={{ gap: 10 }}>
           {COLORS.map((c) => (
@@ -741,11 +765,11 @@ export function Share({ id }: { id: number }) {
               style={{ width: 36, height: 36, borderRadius: 999, background: c.sw, border: color === c.k ? '3px solid var(--text)' : '1px solid var(--line2)', outline: color === c.k ? '2px solid #000' : 'none', outlineOffset: -5 }} />
           ))}
         </div>
-      </div>
-      <section className="col" style={{ gap: 8 }}>
+      </div>}
+      {!overlay && <section className="col" style={{ gap: 8 }}>
         <span className="small muted">기본은 WOD와 기록만. 더 넣고 싶은 것만 골라요.</span>
         <div className="chips">{OPTS.filter((x) => x.k !== 'pr' || w.pr).map((x) => <button key={x.k} type="button" className="chip" aria-pressed={o[x.k]} onClick={() => setO({ ...o, [x.k]: !o[x.k] })}>{x.label}</button>)}</div>
-      </section>
+      </section>}
       {sticker ? (
         <>
           <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={copySticker}>스티커 복사</button>
