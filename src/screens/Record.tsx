@@ -10,9 +10,11 @@ import { BENCHMARKS, benchMoves, findBench, type Bench } from '../lib/benchmarks
 import { WodImport } from '../WodImport';
 import type { ParsedWod } from '../lib/wodparse';
 import { moveName } from '../lib/util';
+import { CARDIO, MODALITIES, mmss } from '../lib/cardio';
+import { findMove } from '../lib/movements';
 import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel } from '../lib/util';
 
-const FORMATS = ['For Time', 'AMRAP', 'EMOM', 'Tabata', '근력'];
+const FORMATS = ['For Time', 'AMRAP', 'EMOM', 'Tabata', '근력', CARDIO];
 const DRAFT_KEY = 'zone5-record-draft';
 const TAGS = ['컨디션 좋음', '컨디션 별로', '페이스 조절 성공', '초반 오버페이스', '그립 털림', '호흡 힘듦', '스케일함', '무릎·허리 불편'];
 
@@ -48,6 +50,21 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   const [day, setDay] = useState(date || today());
   const [saving, setSaving] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
+  // CARDIO: 종목, 기준(거리·칼로리·시간), 한 세트 양, 시간 기준일 때 단위, 세트별 기록
+  const [cMod, setCMod] = useState('row');
+  const [cMode, setCMode] = useState<'dist' | 'cal' | 'time'>('dist');
+  const [cAmt, setCAmt] = useState('');
+  const [cUnit, setCUnit] = useState<'dist' | 'cal'>('dist');
+  const [cSplits, setCSplits] = useState<string[]>([]);
+  const fromCardio = (w: Pick<Workout, 'moves' | 'capMin' | 'splits' | 'sets'>) => {
+    const m = w.moves[0]; if (!m) return;
+    const mo = MODALITIES.find((x) => x.dist === m.key || x.cal === m.key); if (!mo) return;
+    const isCal = mo.cal === m.key;
+    setCMod(mo.id);
+    if (w.capMin) { setCMode('time'); setCAmt(String(w.capMin)); setCUnit(isCal ? 'cal' : 'dist'); }
+    else { setCMode(isCal ? 'cal' : 'dist'); setCAmt(m.amount); }
+    setCSplits((w.splits || []).map((x) => mmss(x.sec)));
+  };
 
   useEffect(() => {
     // 타이머에서 넘어온 결과
@@ -78,6 +95,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       if (!w) { setLoaded(true); return; }
       setSport(w.sport); setFormat(w.format); setSets(w.sets || 1); setName(w.name); setMoves(w.moves.map((m) => ({ ...m })));
       setRx(w.rx); setCapMin(w.capMin ? String(w.capMin) : ''); setEvery(String(w.every || 1)); setTeam(w.team || 1); setRm(w.rm || 0);
+      if (w.format === CARDIO) { fromCardio(w); if (!editId) setCSplits([]); }
       if (editId) {
         setResult(w.result); setCapped(!!w.capped);
         setDuration(w.durationMin ? String(w.durationMin) : ''); setTags(w.tags); setGood(w.good); setBad(w.bad); setNext(w.next); setDay(w.date);
@@ -89,9 +107,29 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   useEffect(() => { if (pending) amountRef.current?.focus(); }, [pending]);
 
   const sugg = searchMoves(q);
-  const draft = { format, name, sets, rm, team } as Workout;
-  const finalResult = capped && format === 'For Time' ? (result.trim() ? 'CAP ' + result.trim().replace(/^CAP\s*/i, '') : '') : result.trim();
-  const history = name.trim() ? all.filter((w) => w.id !== editId && sameWod(w, draft)).sort((a, b) => b.date.localeCompare(a.date)) : [];
+  const isCardio = format === CARDIO;
+  const cm = MODALITIES.find((x) => x.id === cMod) || MODALITIES[0];
+  const cModes = ([['dist', '거리'], ['cal', '칼로리'], ['time', '시간']] as const).filter(([id]) => (id === 'dist' ? !!cm.dist : id === 'cal' ? !!cm.cal : true));
+  const mode = cModes.some(([id]) => id === cMode) ? cMode : cModes[0][0];
+  const tUnit: 'dist' | 'cal' = mode === 'time' ? (cUnit === 'cal' && cm.cal ? 'cal' : cm.dist ? 'dist' : 'cal') : mode === 'cal' ? 'cal' : 'dist';
+  const cKey = (tUnit === 'cal' ? cm.cal : cm.dist) || '';
+  const cAmtN = Number(cAmt) || 0;
+  const toSec = (t: string) => { const ps = t.trim().split(':').map(Number); if (!t.trim() || ps.some((x) => Number.isNaN(x))) return 0; return ps.reduce((a, x) => a * 60 + x, 0) * (ps.length === 1 ? 60 : 1); };
+  const splitSecs = mode !== 'time' && sets > 1 ? Array.from({ length: sets }, (_, i) => toSec(cSplits[i] || '')) : [];
+  const cardioMoves: Move[] = isCardio && cKey ? [{ key: cKey, name: findMove(cKey)?.en || cm.label, kind: tUnit === 'cal' ? 'c' : 'd', amount: mode === 'time' ? '' : String(cAmtN || '') }] : [];
+  const cardioName = isCardio ? `${cm.label === 'BIKEERG' ? 'BikeErg' : cm.label.charAt(0) + cm.label.slice(1).toLowerCase()} ${mode === 'time' ? `${cAmtN || '?'}분` : `${cAmtN || '?'}${tUnit === 'cal' ? 'cal' : 'm'}`}${sets > 1 ? ` × ${sets}` : ''}` : '';
+  const cardioResult = !isCardio ? '' : mode === 'time' ? (result.trim() ? result.trim().replace(/\s+/g, '') + (/[a-z]$/i.test(result.trim()) ? '' : tUnit === 'cal' ? 'cal' : 'm') : '')
+    : splitSecs.length ? (splitSecs.every((x) => x > 0) ? mmss(splitSecs.reduce((a, b) => a + b, 0)) : '') : result.trim();
+  const cardioPace = (() => {
+    if (!isCardio || !cAmtN) return '';
+    if (mode === 'time') { const v = parseFloat(result); if (!v) return ''; return tUnit === 'cal' ? `${(v / sets / cAmtN).toFixed(1)} cal/min` : cm.per ? `${mmss((cAmtN * 60 * sets) / v * cm.per)} /${cm.per >= 1000 ? 'km' : cm.per + 'm'}` : ''; }
+    const tot = splitSecs.length ? (splitSecs.every((x) => x > 0) ? splitSecs.reduce((a, b) => a + b, 0) : 0) : toSec(result);
+    if (!tot) return '';
+    return tUnit === 'cal' ? `${((cAmtN * (splitSecs.length || 1)) / tot * 60).toFixed(1)} cal/min` : cm.per ? `${mmss((tot / (cAmtN * (splitSecs.length || 1))) * cm.per)} /${cm.per >= 1000 ? 'km' : cm.per + 'm'}` : '';
+  })();
+  const draft = { format, name: isCardio && !name.trim() ? cardioName : name, sets, rm, team } as Workout;
+  const finalResult = isCardio ? cardioResult : capped && format === 'For Time' ? (result.trim() ? 'CAP ' + result.trim().replace(/^CAP\s*/i, '') : '') : result.trim();
+  const history = draft.name.trim() ? all.filter((w) => w.id !== editId && sameWod(w, draft)).sort((a, b) => b.date.localeCompare(a.date)) : [];
   const last = history[0];
   const best = history.reduce<Workout | undefined>((b, w) => (!b || isBetter(format, w.result, b.result) ? w : b), undefined);
   const cmp = last && finalResult && last.result ? compareText(format, finalResult, last.result) : null;
@@ -126,6 +164,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   const loadPlan = (p: Plan) => {
     setPlanId(p.id); setSport(p.sport); setFormat(p.format); setSets(p.sets || 1); setName(p.name); setMoves(p.moves.map((m) => ({ ...m })));
     setRx(p.rx); setCapMin(p.capMin ? String(p.capMin) : ''); setEvery(String(p.every || 1)); setTeam(p.team || 1); setRm(p.rm || 0);
+    if (p.format === CARDIO) fromCardio(p);
     setDay(p.date > today() ? today() : p.date);
   };
   const t0 = today();
@@ -133,13 +172,13 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
 
   const savePlan = async () => {
     if (saving) return;
-    if (!name.trim() && !moves.length) { toast('WOD 이름이나 동작을 하나 이상 넣어 주세요'); return; }
+    if (isCardio ? !cAmtN : !name.trim() && !moves.length) { toast(isCardio ? '거리·칼로리·시간을 넣어 주세요' : 'WOD 이름이나 동작을 하나 이상 넣어 주세요'); return; }
     setSaving(true);
     const p: Plan = {
-      profileId: profile.id!, date: day, sport, format, name: name.trim() || (format === '근력' && moves[0] ? moves[0].name : format), sets: sport === 'crossfit' ? sets : undefined,
-      capMin: (format === 'For Time' || format === 'AMRAP') && Number(capMin) ? Number(capMin) : undefined,
+      profileId: profile.id!, date: day, sport, format, name: isCardio ? name.trim() || cardioName : name.trim() || (format === '근력' && moves[0] ? moves[0].name : format), sets: sport === 'crossfit' ? sets : undefined,
+      capMin: (format === 'For Time' || format === 'AMRAP') && Number(capMin) ? Number(capMin) : isCardio && mode === 'time' ? cAmtN : undefined,
       every: format === 'EMOM' && Number(every) > 1 ? Number(every) : undefined,
-      team: team > 1 ? team : undefined, rm: format === '근력' && rm ? rm : undefined, rx, moves, createdAt: Date.now()
+      team: team > 1 ? team : undefined, rm: format === '근력' && rm ? rm : undefined, rx, moves: isCardio ? cardioMoves : moves, createdAt: Date.now()
     };
     if (planId) await db.plans.update(planId, p); else await db.plans.add(p);
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
@@ -171,17 +210,17 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
 
   const save = async () => {
     if (saving) return;
-    if (!name.trim() && !moves.length) { toast('WOD 이름이나 동작을 하나 이상 넣어 주세요'); return; }
+    if (isCardio ? !cAmtN : !name.trim() && !moves.length) { toast(isCardio ? '거리·칼로리·시간을 넣어 주세요' : 'WOD 이름이나 동작을 하나 이상 넣어 주세요'); return; }
     setSaving(true);
     const prev = all.filter((w) => w.id !== editId && sameWod(w, draft) && w.date <= day);
     const pr = prev.length > 0 && finalResult !== '' && prev.every((w) => !w.result || isBetter(format, finalResult, w.result));
     const autoName = format === '근력' && moves[0] ? moves[0].name + (rm ? ` ${rm}RM` : '') : format;
     const w: Workout = {
-      profileId: profile.id!, date: day, sport, format, sets: sport === 'crossfit' ? sets : undefined, name: name.trim() || autoName, result: finalResult,
-      capMin: (format === 'For Time' || format === 'AMRAP') && Number(capMin) ? Number(capMin) : undefined, capped: format === 'For Time' && capped ? true : undefined,
+      profileId: profile.id!, date: day, sport, format, sets: sport === 'crossfit' ? sets : undefined, name: isCardio ? draft.name.trim() : name.trim() || autoName, result: finalResult,
+      capMin: (format === 'For Time' || format === 'AMRAP') && Number(capMin) ? Number(capMin) : isCardio && mode === 'time' ? cAmtN : undefined, capped: format === 'For Time' && capped ? true : undefined,
       every: format === 'EMOM' && Number(every) > 1 ? Number(every) : undefined,
       team: team > 1 ? team : undefined, rm: format === '근력' && rm ? rm : undefined,
-      durationMin: Number(duration) || undefined, rx, moves, tags, good: good.trim(), bad: bad.trim(), next: next.trim(), pr,
+      durationMin: Number(duration) || undefined, rx, moves: isCardio ? cardioMoves : moves, ...(isCardio ? { splits: splitSecs.length && splitSecs.every((x) => x > 0) ? splitSecs.map((sec, i) => ({ label: `Set ${i + 1}`, sec })) : undefined } : {}), tags, good: good.trim(), bad: bad.trim(), next: next.trim(), pr,
       createdAt: Date.now()
     };
     const bests = newBests(all, { ...w, id: editId || undefined }), again = retests(all, { ...w, id: editId || undefined });
@@ -239,8 +278,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       {sport === 'crossfit' && (
         <div className="between card" style={{ padding: '8px 8px 8px 16px' }}>
           <span className="col" style={{ gap: 0 }}>
-            <span style={{ fontWeight: 700 }}>{format === '근력' ? '세트 수' : '세트 (라운드) 수'}</span>
-            <span className="small muted">{format === 'EMOM' ? '몇 분(라운드) 동안 했는지' : format === 'AMRAP' ? '같은 AMRAP을 몇 번 했는지' : format === '근력' ? '예: 5x5면 5' : '예: 5 Rounds For Time이면 5'}</span>
+            <span style={{ fontWeight: 700 }}>{format === '근력' || isCardio ? '세트 수' : '세트 (라운드) 수'}</span>
+            <span className="small muted">{format === 'EMOM' ? '몇 분(라운드) 동안 했는지' : format === 'AMRAP' ? '같은 AMRAP을 몇 번 했는지' : format === '근력' ? '예: 5x5면 5' : isCardio ? '인터벌이면 세트 수, 한 번이면 1' : '예: 5 Rounds For Time이면 5'}</span>
           </span>
           <span className="row" style={{ gap: 4 }}>
             <button type="button" className="btn" style={{ minHeight: 44, width: 44, padding: 0, fontSize: 20 }} aria-label="세트 줄이기" disabled={sets <= 1} onClick={() => setSets(Math.max(1, sets - 1))}>−</button>
@@ -260,7 +299,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       )}
 
       <div className="col" style={{ gap: 6 }}>
-        <label className="label">WOD 이름<input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 700 }} /></label>
+        <label className="label">WOD 이름<input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={isCardio ? cardioName : sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 700 }} /></label>
         {(nameSugg.length > 0 || benchSugg.length > 0) && (
           <div className="suggest">
             {benchSugg.map((b) => <button key={b.name} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickBench(b)}><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{b.name}</b><span className="small muted">{b.desc}</span></span><span className="tag">벤치마크</span></button>)}
@@ -278,6 +317,15 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         )}
       </div>
 
+      {isCardio ? (
+      <section className="col" style={{ gap: 10 }}>
+        <h2 className="h2">Cardio</h2>
+        <div className="chips" role="group" aria-label="종목">{MODALITIES.map((m) => <button key={m.id} type="button" className="chip" aria-pressed={cm.id === m.id} onClick={() => setCMod(m.id)}>{m.label}</button>)}</div>
+        <div className="seg" role="group" aria-label="기준">{cModes.map(([id, l]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => setCMode(id)}>{l}</button>)}</div>
+        {mode === 'time' && cm.dist && cm.cal && <div className="seg" role="group" aria-label="결과 단위"><button type="button" aria-pressed={tUnit === 'dist'} onClick={() => setCUnit('dist')}>거리로 재기</button><button type="button" aria-pressed={tUnit === 'cal'} onClick={() => setCUnit('cal')}>칼로리로 재기</button></div>}
+        <label className="label">{mode === 'time' ? '한 세트 시간 (분)' : mode === 'cal' ? '한 세트 칼로리' : '한 세트 거리 (m)'}<input className="num" inputMode="decimal" value={cAmt} onChange={(e) => setCAmt(e.target.value.replace(/[^\d.]/g, ''))} placeholder={mode === 'time' ? '예: 20' : mode === 'cal' ? '예: 20' : cm.id === 'run' ? '예: 400, 5000' : '예: 500, 2000'} style={{ fontSize: 20 }} /></label>
+      </section>
+      ) : (
       <section className="col" style={{ gap: 8 }}>
         <h2 className="h2">Movements</h2>
         {moves.map((m, i) => (
@@ -311,16 +359,17 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
           </div>
         )}
       </section>
+      )}
 
       {pre ? null : <>
-      {!editId && format !== '근력' && (
+      {!editId && format !== '근력' && !isCardio && (
         <div className="grid2">
           <button type="button" className="btn" aria-pressed={!timerMode} style={!timerMode ? { borderColor: 'var(--text)' } : undefined} onClick={() => setTimerMode(false)}>기록만 입력</button>
           <button type="button" className="btn" aria-pressed={timerMode} style={timerMode ? { borderColor: 'var(--accent-line)', color: 'var(--accent-text)' } : undefined} onClick={() => setTimerMode(true)}>⏱ 혼자 수행 (타이머)</button>
         </div>
       )}
 
-      {timerMode && !editId && format !== '근력' ? (
+      {timerMode && !editId && format !== '근력' && !isCardio ? (
         <div className="card-accent col" style={{ gap: 10 }}>
           <span className="small">이 WOD에 맞춰 타이머를 세팅해요. {format === 'For Time' ? (capMin ? `타임캡 ${capMin}분.` : '타임캡 없음.') : format === 'AMRAP' ? `${capMin || 12}분 AMRAP.` : format === 'EMOM' ? `${every || 1}분마다 ${sets}라운드.` : `20초 운동 · 10초 휴식 × ${sets > 1 ? sets : 8}.`} 끝나면 이 화면으로 돌아와 결과가 채워져요.</span>
           <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={startTimer}>▶ 타이머 시작</button>
@@ -341,14 +390,29 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
             <span />
           </div>
         )}
+        {isCardio && splitSecs.length > 0 && (
+          <div className="col" style={{ gap: 6 }}>
+            <span className="small muted">세트별 기록 (분:초)</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 6 }}>
+              {Array.from({ length: sets }, (_, i) => <input key={i} className="num" inputMode="text" aria-label={`${i + 1}세트 기록`} value={cSplits[i] || ''} placeholder={`${i + 1}세트`} onChange={(e) => { const a = [...cSplits]; a[i] = e.target.value; setCSplits(a); }} style={{ textAlign: 'center', padding: 0 }} />)}
+            </div>
+          </div>
+        )}
+        {isCardio && (cardioPace || (splitSecs.length > 0 && cardioResult)) && (
+          <div className="card-accent between" style={{ padding: '10px 14px' }}>
+            <span className="small">{splitSecs.length > 0 && cardioResult ? `합계 ${cardioResult} · ` : ''}평균 페이스</span>
+            <b className="num" style={{ fontSize: 18 }}>{cardioPace || '—'}</b>
+          </div>
+        )}
         <div className="grid2">
-          <label className="label">{capped && format === 'For Time' ? '캡까지 한 개수' : resultLabel(format)}<input className="num" value={result} onChange={(e) => setResult(e.target.value)} placeholder={capped && format === 'For Time' ? '예: 135' : resultPlaceholder(format)} style={{ fontSize: 20 }} /></label>
+          {isCardio && splitSecs.length > 0 ? <span /> :
+          <label className="label">{isCardio ? (mode === 'time' ? (tUnit === 'cal' ? '총 칼로리' : '총 거리 (m)') : sets > 1 ? '총 시간' : '기록 시간') : capped && format === 'For Time' ? '캡까지 한 개수' : resultLabel(format)}<input className="num" value={result} onChange={(e) => setResult(e.target.value)} placeholder={isCardio ? (mode === 'time' ? (tUnit === 'cal' ? '예: 250' : '예: 5000') : '예: 1:45') : capped && format === 'For Time' ? '예: 135' : resultPlaceholder(format)} style={{ fontSize: 20 }} /></label>}
           <label className="label">운동 시간 (분)<input className="num" inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value.replace(/[^\d]/g, ''))} placeholder="예: 60" /></label>
         </div>
-        <div className="grid2">
+        {!isCardio && <div className="grid2">
           <div className="seg" role="group" aria-label="Rx 또는 스케일"><button type="button" aria-pressed={rx} onClick={() => setRx(true)}>Rx</button><button type="button" aria-pressed={!rx} onClick={() => setRx(false)}>Scaled</button></div>
           <div className="seg" role="group" aria-label="개인 또는 팀"><button type="button" aria-pressed={team === 1} onClick={() => setTeam(1)}>개인</button><button type="button" aria-pressed={team === 2} onClick={() => setTeam(2)}>2인 팀</button></div>
-        </div>
+        </div>}
       </section>
       )}
 

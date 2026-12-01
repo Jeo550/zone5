@@ -52,6 +52,10 @@ export function scoreOf(format: string, result: string): { v: number; higher: bo
     const m = r.match(/([\d.]+)/);
     return m ? { v: Number(m[1]), higher: true } : null;
   }
+  if (format === 'Cardio') { // 시간 기준 유산소: 결과가 거리·칼로리 (많을수록 좋음)
+    const m = r.match(/^([\d.]+)\s*(m|km|cal)$/i);
+    if (m) return { v: Number(m[1]) * (m[2].toLowerCase() === 'km' ? 1000 : 1), higher: true };
+  }
   // 시간: h:mm:ss, mm:ss, 또는 분 숫자
   const parts = r.split(':').map((x) => Number(x));
   if (parts.some((x) => Number.isNaN(x))) return null;
