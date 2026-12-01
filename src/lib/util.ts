@@ -1,5 +1,6 @@
 import type { Workout } from './db';
 import { findMove, type Muscle } from './movements';
+import { FEATURES } from './features';
 
 export const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -128,7 +129,7 @@ export function feedbackFor(ws: Workout[]): Feedback[] {
   let consecutive = 0;
   for (let i = 0; i < 14; i++) { if (trained.has(addDays(t, -i))) consecutive++; else break; }
   if (consecutive >= 6 && legStreak < 3) out.push({ tone: 'rest', title: `${consecutive}일 연속 운동했어요.`, body: '하루 쉬면 다음 운동이 더 좋아져요.' });
-  if (ws.length >= 5) {
+  if (FEATURES.unusedMuscles && ws.length >= 5) {
     const groups: { name: string; muscles: Muscle[] }[] = [
       { name: '어깨', muscles: ['어깨'] }, { name: '등', muscles: ['광배', '승모근'] }, { name: '가슴', muscles: ['가슴'] },
       { name: '하체', muscles: LEGS }, { name: '코어', muscles: ['코어'] }
