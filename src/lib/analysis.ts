@@ -10,12 +10,15 @@ import { LADDERS, ladderTop } from './skills';
 
 // 2026-12-01 Jay: 크로스핏 3영역을 각각 둘로 나눈 6축 (A안)
 export type Domain = 'STRENGTH' | 'OLYMPIC' | 'PULL' | 'PUSH' | 'SPRINT' | 'ENDURANCE' | 'HYROX';
-export const DOMAINS: Domain[] = (['STRENGTH', 'OLYMPIC', 'PULL', 'PUSH', 'SPRINT', 'ENDURANCE', 'HYROX'] as Domain[]).filter((d) => FEATURES.hyrox || d !== 'HYROX');
-export const GROUPS: { name: string; axes: Domain[] }[] = [
+export const DOMAINS: Domain[] = (['STRENGTH', 'OLYMPIC', 'PULL', 'PUSH', 'SPRINT', 'ENDURANCE', 'HYROX'] as Domain[]).filter((d) =>
+  (FEATURES.hyrox || d !== 'HYROX') && (FEATURES.gymAxes || (d !== 'PULL' && d !== 'PUSH')) && (FEATURES.splitCardio || d !== 'SPRINT'));
+// 심폐지구력 한 축으로 합쳤을 때: SPRINT 점수는 ENDURANCE로
+const norm = (d: Domain): Domain => (!FEATURES.splitCardio && d === 'SPRINT' ? 'ENDURANCE' : d);
+export const GROUPS: { name: string; axes: Domain[] }[] = ([
   { name: 'WEIGHTLIFTING', axes: ['STRENGTH', 'OLYMPIC'] },
   { name: 'GYMNASTICS', axes: ['PULL', 'PUSH'] },
   { name: 'MONOSTRUCTURAL', axes: ['SPRINT', 'ENDURANCE'] }
-];
+] as { name: string; axes: Domain[] }[]).map((g) => ({ ...g, axes: g.axes.filter((d) => DOMAINS.includes(d)) })).filter((g) => g.axes.length);
 export const groupOf = (d: Domain) => GROUPS.findIndex((g) => g.axes.includes(d));
 export const DOMAIN_DESC: Record<Domain, string> = {
   STRENGTH: '무게를 천천히 이기는 힘. Squat·Deadlift·Press·Thruster·Wall Ball',
@@ -23,7 +26,7 @@ export const DOMAIN_DESC: Record<Domain, string> = {
   PULL: '당기기·매달리기·코어. Pull-up·C2B·Muscle-up·T2B·Rope',
   PUSH: '밀기·물구나무·맨몸 하체. HSPU·Dip·Push-up·Burpee·Box Jump·Pistol',
   SPRINT: '짧고 센 유산소. 1km 이하 Run·Row·Ski, 30cal 이하, 줄넘기, 12분 안의 와드',
-  ENDURANCE: '길게 버티는 유산소. 1km 넘는 Run·Row·Ski, Swim, 12분 넘는 와드',
+  ENDURANCE: FEATURES.splitCardio ? '길게 버티는 유산소. 1km 넘는 Run·Row·Ski, Swim, 12분 넘는 와드' : '심폐지구력. Run·Row·Ski·Bike·줄넘기 페이스와 거리, 와드 속도',
   HYROX: '슬레드·캐리·런지 등 하이록스 스테이션'
 };
 
@@ -37,9 +40,9 @@ const DOMAIN_OF: Record<string, Domain> = {
 // 유산소는 길이에 따라 SPRINT/ENDURANCE: 한 번의 노력 크기, 섞인 와드면 와드 길이(12분)로 나눈다
 function domainOf(key: string, w: Workout, amount: number): Domain | undefined {
   if (!isCardioKey(key)) return DOMAIN_OF[key];
-  if (w.moves.length === 1 || w.format === CARDIO) return isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE';
+  if (w.moves.length === 1 || w.format === CARDIO) return norm(isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE');
   const sec = wodSeconds(w);
-  return sec === null ? (isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE') : sec <= 720 ? 'SPRINT' : 'ENDURANCE';
+  return norm(sec === null ? (isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE') : sec <= 720 ? 'SPRINT' : 'ENDURANCE');
 }
 export const axisOfMove = (key: string): Domain | undefined => DOMAIN_OF[key] || (isCardioKey(key) ? 'SPRINT' : undefined);
 
@@ -130,7 +133,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
   if (!FEATURES.hyrox) ws = ws.filter((w) => w.sport !== 'hyrox');
   const g = gender === 'f' ? 1 : 0;
   const acc = new Map<string, { domain: Domain; name: string; best: number; lb: number; vol: number; count: number; note: string }>();
-  const get = (key: string, name: string, domain: Domain) => { let a = acc.get(key); if (!a) { a = { domain, name, best: 0, lb: 0, vol: 0, count: 0, note: '' }; acc.set(key, a); } return a; };
+  const get = (key: string, name: string, d0: Domain) => { const domain = norm(d0); let a = acc.get(key); if (!a) { a = { domain, name, best: 0, lb: 0, vol: 0, count: 0, note: '' }; acc.set(key, a); } return a; };
 
   for (const w of ws) {
     const rounds = w.format === 'AMRAP' ? Math.max(1, Number((w.result.match(/^\d+/) || ['1'])[0])) : (w.sets || 1);
@@ -190,7 +193,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
   // 유산소 페이스 (CARDIO 기록, 유산소 하나만 있는 For Time)
   for (const e of allEfforts(ws)) {
     const d: Domain = e.sprint ? 'SPRINT' : 'ENDURANCE';
-    const a = get(`pace:${e.mod.id}${e.cal ? '-cal' : ''}:${d}`, `${e.mod.label}${e.cal ? ' CAL' : ''} 페이스`, d); a.count++;
+    const a = get(`pace:${e.mod.id}${e.cal ? '-cal' : ''}:${norm(d)}`, `${e.mod.label}${e.cal ? ' CAL' : ''} 페이스`, d); a.count++;
     const sc = effortScore(e, gender);
     if (sc > a.best) { a.best = sc; a.note = `${paceText(e)}`; }
   }

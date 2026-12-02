@@ -39,12 +39,35 @@ function Radar({ data, sel, onSel, avg }: { data: { d: Domain; score: number | n
   );
 }
 
+// 축이 3개일 때: 영역별 기둥. 누르면 아래에 상세
+const KO: Partial<Record<Domain, string>> = { STRENGTH: '근력', OLYMPIC: '역도', PULL: '당기기', PUSH: '밀기', SPRINT: '스프린트', ENDURANCE: FEATURES.splitCardio ? '지구력' : '심폐지구력' };
+function Pillars({ data, weak, sel, onSel }: { data: { d: Domain; score: number | null }[]; weak?: Domain; sel: Domain | null; onSel: (d: Domain) => void }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))`, gap: 10, marginTop: 4 }}>
+      {data.map((x) => {
+        const on = sel === x.d, low = x.d === weak;
+        return (
+          <button key={x.d} type="button" aria-pressed={on} onClick={() => onSel(x.d)} className="col" style={{ gap: 6, alignItems: 'stretch', padding: '12px 10px 10px', borderRadius: 14, border: '1px solid ' + (on ? 'var(--accent-line)' : 'var(--line2)'), background: on ? 'var(--accent-bg)' : 'var(--bg)', color: 'var(--text)', textAlign: 'left' }}>
+            <span className="small muted" style={{ fontSize: 11, fontWeight: 700 }}>{KO[x.d]}</span>
+            <span className="display" style={{ fontSize: 17, color: on ? 'var(--accent-text)' : 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.d}</span>
+            <span style={{ position: 'relative', height: 120, background: 'var(--line)', borderRadius: 8, overflow: 'hidden', marginTop: 2 }}>
+              <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: (x.score ?? 0) + '%', background: low ? 'var(--accent-line)' : 'var(--text2)', borderRadius: 8 }} />
+            </span>
+            <span className="num" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{x.score ?? '—'}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function AthleteCard() {
   const { profile } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
   const [sel, setSel] = useState<Domain | null>(null);
   const a = analyze(ws, profile.gender);
-  const cur = sel ? a.domains.find((x) => x.d === sel)! : null;
+  const cur = sel ? a.domains.find((x) => x.d === sel) || null : null;
+  const few = a.domains.length <= 4; // 축이 적으면 다각형 대신 기둥 그래프
   const avg = avgDomainScores(profile);
   const band = bandIdx(profile);
 
@@ -59,10 +82,10 @@ export function AthleteCard() {
 
       <div className="card col" style={{ gap: 8 }}>
         <div className="between"><h2 className="h2">STRENGTHS</h2>{a.overall !== null && <span className="small muted">OVERALL <b className="num" style={{ color: 'var(--text)', fontSize: 18 }}>{a.overall}</b></span>}</div>
-        <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={FEATURES.averages ? avg : undefined} />
+        {few ? <Pillars data={a.domains} weak={a.weak} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} /> : <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={FEATURES.averages ? avg : undefined} />}
         {FEATURES.averages && <span className="small muted" style={{ textAlign: 'center', fontSize: 11 }}><span style={{ color: 'var(--accent-line)' }}>■</span> 나 · <span style={{ letterSpacing: -1 }}>- - -</span> {band.label} 평균</span>}
         {(a.strong || a.weak) && <span className="small muted" style={{ textAlign: 'center' }}>{a.strong && <>강점 <b style={{ color: 'var(--text)' }}>{a.strong}</b></>}{a.strong && a.weak && ' · '}{a.weak && <>보완 <b style={{ color: 'var(--accent-text)' }}>{a.weak}</b></>}</span>}
-        <div className="col" style={{ gap: 0 }}>
+        {!few && <div className="col" style={{ gap: 0 }}>
           {GROUPS.map((g) => (
             <div key={g.name} className="col" style={{ gap: 0 }}>
               <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 8 }}>{g.name}</span>
@@ -75,7 +98,7 @@ export function AthleteCard() {
               ))}
             </div>
           ))}
-        </div>
+        </div>}
         {cur && <AxisDetail ws={ws} cur={cur} gender={profile.gender} />}
         <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>기록에 적은 무게·개수·와드 시간과 라운드·벤치마크{FEATURES.hyrox ? '·하이록스 구간' : ''}을 일반적인 상위권 기준과 비교한 대략적인 점수예요. 기록이 쌓일수록 정확해져요.</span>
       </div>
@@ -253,7 +276,7 @@ function SkillDetail({ ws, d }: { ws: Workout[]; d: 'PULL' | 'PUSH' }) {
 // SPRINT · ENDURANCE: 종목별 페이스 + 거리별 최고 (+ 월별 거리)
 function CardioDetail({ ws, d, gender }: { ws: Workout[]; d: 'SPRINT' | 'ENDURANCE'; gender: 'm' | 'f' }) {
   void gender;
-  const efs = allEfforts(ws).filter((e) => e.sprint === (d === 'SPRINT'));
+  const efs = allEfforts(ws).filter((e) => !FEATURES.splitCardio || e.sprint === (d === 'SPRINT'));
   const mods = MODALITIES.filter((m) => efs.some((e) => e.mod.id === m.id) || (d === 'ENDURANCE' && monthlyVolume(ws, m.id).length)).sort((a, b) => efs.filter((e) => e.mod.id === b.id).length - efs.filter((e) => e.mod.id === a.id).length);
   const [mid, setMid] = useState(mods[0]?.id || '');
   const m = mods.find((x) => x.id === mid) || mods[0];
