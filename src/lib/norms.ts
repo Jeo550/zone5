@@ -129,11 +129,12 @@ export function avgDomainScores(p: Profile): Record<string, number> {
   const r = (v: number | undefined, elite: [number, number], lower = false) => (v ? Math.max(0, Math.min(100, (lower ? elite[g] / v : v / elite[g]) * 100 * 0.85 + 6)) : 0);
   const avg = (xs: number[]) => Math.round(xs.filter((x) => x > 0).reduce((a, b) => a + b, 0) / Math.max(1, xs.filter((x) => x > 0).length));
   return {
-    근력: avg([r(med('backsq'), [405, 275]), r(med('deadlift'), [500, 335])]),
-    역도: avg([r(med('candj'), [300, 205]), r(med('snatch'), [235, 160]), r(med('grace'), [105, 120], true)]),
-    체조: avg([r(med('pullups'), [100, 100])]),
-    엔진: avg([r(med('helen'), [450, 510], true), r(med('run5k'), [1080, 1200], true)]),
-    근지구력: avg([r(med('fran'), [150, 180], true)]),
-    하이록스: avg([r(med('hyrox'), [3900, 4320], true)])
+    STRENGTH: avg([r(med('backsq'), [405, 275]), r(med('deadlift'), [500, 335])]),
+    OLYMPIC: avg([r(med('candj'), [300, 205]), r(med('snatch'), [235, 160]), r(med('grace'), [105, 120], true)]),
+    PULL: avg([r(med('pullups'), [100, 100])]),
+    PUSH: 0,
+    SPRINT: avg([r(med('fran'), [150, 180], true)]),
+    ENDURANCE: avg([r(med('helen'), [450, 510], true), r(med('run5k'), [1080, 1200], true)]),
+    HYROX: avg([r(med('hyrox'), [3900, 4320], true)])
   };
 }

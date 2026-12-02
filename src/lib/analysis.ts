@@ -3,49 +3,73 @@ import { findMove } from './movements';
 import { findBench } from './benchmarks';
 import { scoreOf } from './util';
 import { FEATURES } from './features';
+import { allEfforts, CARDIO, effortScore, isCardioKey, isSprint, paceText, wodSeconds } from './cardio';
+import { LADDERS, ladderTop } from './skills';
 
 // 운동 기록만으로 폰 안에서 계산하는 강점·약점 분석 (대략적인 지표)
 
-export type Domain = '근력' | '역도' | '체조' | '엔진' | '근지구력' | '하이록스';
-export const DOMAINS: Domain[] = (['근력', '역도', '체조', '엔진', '근지구력', '하이록스'] as Domain[]).filter((d) => FEATURES.hyrox || d !== '하이록스');
+// 2026-12-01 Jay: 크로스핏 3영역을 각각 둘로 나눈 6축 (A안)
+export type Domain = 'STRENGTH' | 'OLYMPIC' | 'PULL' | 'PUSH' | 'SPRINT' | 'ENDURANCE' | 'HYROX';
+export const DOMAINS: Domain[] = (['STRENGTH', 'OLYMPIC', 'PULL', 'PUSH', 'SPRINT', 'ENDURANCE', 'HYROX'] as Domain[]).filter((d) => FEATURES.hyrox || d !== 'HYROX');
+export const GROUPS: { name: string; axes: Domain[] }[] = [
+  { name: 'WEIGHTLIFTING', axes: ['STRENGTH', 'OLYMPIC'] },
+  { name: 'GYMNASTICS', axes: ['PULL', 'PUSH'] },
+  { name: 'MONOSTRUCTURAL', axes: ['SPRINT', 'ENDURANCE'] }
+];
+export const groupOf = (d: Domain) => GROUPS.findIndex((g) => g.axes.includes(d));
 export const DOMAIN_DESC: Record<Domain, string> = {
-  근력: 'Squat·Deadlift·Press 같은 최대 근력',
-  역도: 'Snatch·Clean·Jerk 같은 바벨 기술과 파워',
-  체조: 'Pull-up·HSPU·Muscle-up·T2B·Double Under 같은 맨몸 기술',
-  엔진: 'Run·Row·Ski·Bike 같은 심폐 지구력',
-  근지구력: 'Wall Ball·Burpee·KB Swing 같은 고반복 메트콘',
-  하이록스: '슬레드·캐리·런지 등 하이록스 스테이션'
+  STRENGTH: '무게를 천천히 이기는 힘. Squat·Deadlift·Press·Thruster·Wall Ball',
+  OLYMPIC: '빠르게 들어 올리는 폭발력. Snatch·Clean·Jerk·DB Snatch',
+  PULL: '당기기·매달리기·코어. Pull-up·C2B·Muscle-up·T2B·Rope',
+  PUSH: '밀기·물구나무·맨몸 하체. HSPU·Dip·Push-up·Burpee·Box Jump·Pistol',
+  SPRINT: '짧고 센 유산소. 1km 이하 Run·Row·Ski, 30cal 이하, 줄넘기, 12분 안의 와드',
+  ENDURANCE: '길게 버티는 유산소. 1km 넘는 Run·Row·Ski, Swim, 12분 넘는 와드',
+  HYROX: '슬레드·캐리·런지 등 하이록스 스테이션'
 };
 
+const ax = (d: Domain, keys: string) => Object.fromEntries(keys.split(' ').map((k) => [k, d]));
 const DOMAIN_OF: Record<string, Domain> = {
-  'back-squat': '근력', 'front-squat': '근력', 'overhead-squat': '근력', deadlift: '근력', 'strict-press': '근력', 'bench-press': '근력', 'push-press': '근력',
-  snatch: '역도', 'power-snatch': '역도', clean: '역도', 'power-clean': '역도', 'clean-jerk': '역도', 'push-jerk': '역도',
-  'pull-up': '체조', 'chest-to-bar': '체조', 'toes-to-bar': '체조', 'knees-to-elbow': '체조', 'handstand-push-up': '체조', 'handstand-walk': '체조', 'muscle-up': '체조', 'bar-muscle-up': '체조', 'ring-dip': '체조', 'rope-climb': '체조', pistol: '체조', 'double-under': '체조',
-  run: '엔진', row: '엔진', skierg: '엔진', 'bike-erg': '엔진', 'assault-bike': '엔진', 'echo-bike': '엔진', 'single-under': '엔진',
-  thruster: '근지구력', 'wall-ball': '근지구력', 'kettlebell-swing': '근지구력', 'dumbbell-snatch': '근지구력', burpee: '근지구력', 'bar-facing-burpee': '근지구력', 'box-jump': '근지구력', 'box-jump-over': '근지구력', 'walking-lunge': '근지구력', 'air-squat': '근지구력', 'sit-up': '근지구력', 'ghd-sit-up': '근지구력', 'push-up': '근지구력',
-  'sled-push': '하이록스', 'sled-pull': '하이록스', 'farmers-carry': '하이록스', 'sandbag-carry': '하이록스', 'burpee-broad-jump': '하이록스', 'sandbag-lunge': '하이록스'
+  ...ax('STRENGTH', 'back-squat front-squat overhead-squat deadlift sumo-deadlift romanian-deadlift good-morning strict-press push-press bench-press thruster dumbbell-thruster wall-ball goblet-squat kettlebell-swing russian-kettlebell-swing sumo-deadlift-high-pull sandbag-lunge overhead-lunge front-rack-lunge dumbbell-lunge dumbbell-box-step-over dumbbell-deadlift dumbbell-front-squat dumbbell-push-press turkish-get-up d-ball-over-shoulder sandbag-clean farmers-carry sandbag-carry yoke-carry sled-push sled-pull'),
+  ...ax('OLYMPIC', 'snatch power-snatch hang-snatch hang-power-snatch clean power-clean hang-clean hang-power-clean clean-jerk cluster push-jerk split-jerk shoulder-to-overhead ground-to-overhead dumbbell-snatch dumbbell-clean dumbbell-clean-jerk devil-press man-maker'),
+  ...ax('PULL', 'ring-row jumping-pull-up strict-pull-up pull-up chest-to-bar bar-muscle-up muscle-up rope-climb legless-rope-climb pegboard hanging-knee-raise knees-to-elbow toes-to-bar sit-up ghd-sit-up v-up hollow-rock l-sit back-extension'),
+  ...ax('PUSH', 'push-up hand-release-push-up ring-dip wall-walk handstand-hold handstand-push-up strict-hspu handstand-walk burpee bar-facing-burpee burpee-box-jump-over burpee-broad-jump box-jump box-jump-over box-step-up air-squat pistol walking-lunge')
 };
+// 유산소는 길이에 따라 SPRINT/ENDURANCE: 한 번의 노력 크기, 섞인 와드면 와드 길이(12분)로 나눈다
+function domainOf(key: string, w: Workout, amount: number): Domain | undefined {
+  if (!isCardioKey(key)) return DOMAIN_OF[key];
+  if (w.moves.length === 1 || w.format === CARDIO) return isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE';
+  const sec = wodSeconds(w);
+  return sec === null ? (isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE') : sec <= 720 ? 'SPRINT' : 'ENDURANCE';
+}
+export const axisOfMove = (key: string): Domain | undefined => DOMAIN_OF[key] || (isCardioKey(key) ? 'SPRINT' : undefined);
 
 // 무게 기준(lb, 남/여): 이 무게를 들면 100점에 가까움
 const ELITE_LB: Record<string, [number, number]> = {
   'back-squat': [405, 275], 'front-squat': [335, 225], 'overhead-squat': [275, 185], deadlift: [500, 335], 'strict-press': [185, 120], 'bench-press': [315, 185], 'push-press': [265, 175],
   snatch: [235, 160], 'power-snatch': [205, 140], clean: [300, 205], 'power-clean': [275, 185], 'clean-jerk': [300, 205], 'push-jerk': [285, 195],
-  thruster: [225, 155], 'kettlebell-swing': [70, 53], 'dumbbell-snatch': [100, 70], 'sandbag-lunge': [100, 70], 'farmers-carry': [150, 100], 'sled-push': [400, 300], 'sled-pull': [300, 200]
+  thruster: [225, 155], 'kettlebell-swing': [70, 53], 'dumbbell-snatch': [100, 70], 'sandbag-lunge': [100, 70], 'farmers-carry': [150, 100], 'sled-push': [400, 300], 'sled-pull': [300, 200],
+  'sumo-deadlift': [500, 335], 'romanian-deadlift': [405, 275], 'good-morning': [225, 155], 'dumbbell-thruster': [70, 50], 'goblet-squat': [100, 70], 'russian-kettlebell-swing': [88, 62], 'sumo-deadlift-high-pull': [135, 95],
+  'overhead-lunge': [185, 125], 'front-rack-lunge': [225, 155], 'dumbbell-lunge': [70, 50], 'dumbbell-box-step-over': [70, 50], 'dumbbell-deadlift': [100, 70], 'dumbbell-front-squat': [70, 50], 'dumbbell-push-press': [70, 50],
+  'turkish-get-up': [88, 62], 'd-ball-over-shoulder': [150, 100], 'sandbag-clean': [150, 100], 'wall-ball': [30, 20],
+  'hang-snatch': [215, 145], 'hang-power-snatch': [185, 125], 'hang-clean': [275, 185], 'hang-power-clean': [255, 175], cluster: [225, 155], 'split-jerk': [300, 205], 'shoulder-to-overhead': [275, 185], 'ground-to-overhead': [225, 155],
+  'dumbbell-clean': [100, 70], 'dumbbell-clean-jerk': [100, 70], 'devil-press': [70, 50], 'man-maker': [70, 50]
 };
 // 한 번의 운동에서 소화한 개수 기준
 const ELITE_REPS: Record<string, number> = {
   'pull-up': 100, 'chest-to-bar': 75, 'toes-to-bar': 75, 'knees-to-elbow': 75, 'handstand-push-up': 75, 'muscle-up': 30, 'bar-muscle-up': 30, 'ring-dip': 75, 'rope-climb': 15, pistol: 50, 'double-under': 300,
-  'wall-ball': 150, burpee: 100, 'bar-facing-burpee': 75, 'box-jump': 100, 'box-jump-over': 75, 'walking-lunge': 100, 'air-squat': 300, 'sit-up': 150, 'ghd-sit-up': 75, 'push-up': 150, thruster: 75, 'kettlebell-swing': 100, 'dumbbell-snatch': 75
+  'wall-ball': 150, burpee: 100, 'bar-facing-burpee': 75, 'box-jump': 100, 'box-jump-over': 75, 'walking-lunge': 100, 'air-squat': 300, 'sit-up': 150, 'ghd-sit-up': 75, 'push-up': 150, thruster: 75, 'kettlebell-swing': 100, 'dumbbell-snatch': 75,
+  'ring-row': 100, 'jumping-pull-up': 100, 'strict-pull-up': 50, 'legless-rope-climb': 10, pegboard: 10, 'hanging-knee-raise': 100, 'v-up': 100, 'hollow-rock': 150, 'back-extension': 100,
+  'hand-release-push-up': 100, 'wall-walk': 30, 'strict-hspu': 50, 'burpee-box-jump-over': 75, 'box-step-up': 100, 'triple-under': 100
 };
 // 거리(m)·칼로리 기준
 const ELITE_VOL: Record<string, number> = { run: 5000, row: 5000, skierg: 3000, 'bike-erg': 10000, 'assault-bike': 100, 'echo-bike': 100, 'single-under': 500, 'handstand-walk': 100, 'sandbag-carry': 400, 'farmers-carry': 400, 'burpee-broad-jump': 160, 'sled-push': 100, 'sled-pull': 100 };
 
 // 벤치마크 기준 기록 [남, 여] (초 또는 AMRAP 라운드)와 영역
 const BENCH_ELITE: Record<string, { d: Domain; v: [number, number] }> = {
-  fran: { d: '근지구력', v: [150, 180] }, diane: { d: '근지구력', v: [150, 180] }, elizabeth: { d: '근지구력', v: [210, 240] }, karen: { d: '근지구력', v: [360, 420] },
-  annie: { d: '체조', v: [420, 450] }, jackie: { d: '엔진', v: [360, 420] }, helen: { d: '엔진', v: [450, 510] }, nancy: { d: '엔진', v: [660, 720] }, kelly: { d: '엔진', v: [1200, 1320] },
-  murph: { d: '엔진', v: [2100, 2400] }, dt: { d: '역도', v: [420, 480] }, grace: { d: '역도', v: [105, 120] }, isabel: { d: '역도', v: [105, 120] }, amanda: { d: '체조', v: [360, 420] },
-  cindy: { d: '근지구력', v: [30, 28] }, mary: { d: '체조', v: [20, 17] }, chelsea: { d: '근지구력', v: [30, 30] }
+  fran: { d: 'SPRINT', v: [150, 180] }, diane: { d: 'PUSH', v: [150, 180] }, elizabeth: { d: 'OLYMPIC', v: [210, 240] }, karen: { d: 'STRENGTH', v: [360, 420] },
+  annie: { d: 'SPRINT', v: [420, 450] }, jackie: { d: 'SPRINT', v: [360, 420] }, helen: { d: 'ENDURANCE', v: [450, 510] }, nancy: { d: 'ENDURANCE', v: [660, 720] }, kelly: { d: 'ENDURANCE', v: [1200, 1320] },
+  murph: { d: 'ENDURANCE', v: [2100, 2400] }, dt: { d: 'OLYMPIC', v: [420, 480] }, grace: { d: 'OLYMPIC', v: [105, 120] }, isabel: { d: 'OLYMPIC', v: [105, 120] }, amanda: { d: 'PULL', v: [360, 420] },
+  cindy: { d: 'PULL', v: [30, 28] }, mary: { d: 'PUSH', v: [20, 17] }, chelsea: { d: 'PULL', v: [30, 30] }
 };
 const SHORT_BENCH = ['fran', 'grace', 'isabel', 'diane', 'elizabeth', 'karen', 'annie', 'amanda'];
 const LONG_BENCH = ['murph', 'cindy', 'chelsea', 'helen', 'kelly', 'nancy', 'mary', 'dt'];
@@ -56,17 +80,21 @@ const ELITE_SEC: Record<string, number> = {
   'wall-ball': 2.3, burpee: 3.2, 'bar-facing-burpee': 3.8, 'box-jump': 2.2, 'box-jump-over': 3, 'walking-lunge': 1.5, 'air-squat': 1.1, 'sit-up': 1.3, 'ghd-sit-up': 2, 'push-up': 1.3,
   thruster: 2.4, 'kettlebell-swing': 1.8, 'dumbbell-snatch': 2.2,
   deadlift: 2, clean: 3, 'power-clean': 3, snatch: 3.5, 'power-snatch': 3, 'clean-jerk': 4.5, 'push-jerk': 2.5, 'push-press': 2.2, 'strict-press': 2.5, 'front-squat': 2.5, 'back-squat': 2.5, 'overhead-squat': 2.5, 'bench-press': 2,
-  run: 0.21, row: 0.19, skierg: 0.21, 'bike-erg': 0.09
+  run: 0.21, row: 0.19, skierg: 0.21, 'bike-erg': 0.09,
+  'strict-pull-up': 2.5, 'jumping-pull-up': 1.2, 'ring-row': 1.5, 'hand-release-push-up': 1.8, 'strict-hspu': 3.5, 'wall-walk': 12, 'burpee-box-jump-over': 5, 'box-step-up': 2, 'v-up': 1.6, 'hanging-knee-raise': 1.5, 'triple-under': 0.8,
+  'hang-power-clean': 2.5, 'hang-clean': 3, 'hang-power-snatch': 2.8, 'hang-snatch': 3.2, 'split-jerk': 3, 'shoulder-to-overhead': 2.5, 'ground-to-overhead': 3.5, 'sumo-deadlift-high-pull': 2, 'dumbbell-thruster': 2.2,
+  'dumbbell-clean': 2.2, 'dumbbell-clean-jerk': 3, 'devil-press': 5, 'goblet-squat': 2, 'russian-kettlebell-swing': 1.6, 'dumbbell-box-step-over': 3, 'dumbbell-lunge': 2, 'front-rack-lunge': 2.2, 'overhead-lunge': 2.5, cluster: 4
 };
-const ELITE_SEC_CAL: Record<string, number> = { row: 3, skierg: 3.5, 'bike-erg': 2.5, 'assault-bike': 2.5, 'echo-bike': 2.5 };
+const ELITE_SEC_CAL: Record<string, number> = { row: 3, skierg: 3.5, 'bike-erg': 2.5, 'row-cal-': 3, 'skierg-cal-': 3.5, 'bike-erg-cal-': 2.5, 'assault-bike': 2.5, 'echo-bike': 2.5 };
 
 // 와드 하나를 상위권 페이스와 비교: 점수(0~100)와 영역별 시간 비중
 export function wodPace(w: Workout, gender: 'm' | 'f'): { score: number; share: Partial<Record<Domain, number>> } | null {
   if (w.format !== 'For Time' && w.format !== 'AMRAP') return null;
+  if (w.moves.length === 1 && isCardioKey(w.moves[0].key)) return null; // 유산소 하나만: 페이스로 따로 계산
   if (w.capped || (w.team || 1) > 1 || !w.result || !w.moves.length) return null;
   let roundSec = 0, roundUnits = 0; const byD: Partial<Record<Domain, number>> = {};
   for (const m of w.moves) {
-    const d = DOMAIN_OF[m.key]; const per = m.kind === 'c' ? ELITE_SEC_CAL[m.key] : ELITE_SEC[m.key]; const n = repsOf(m.amount);
+    const n = repsOf(m.amount); const d = domainOf(m.key, w, n); const per = m.kind === 'c' ? ELITE_SEC_CAL[m.key] : ELITE_SEC[m.key];
     if (!d || !per || !n) return null; // 모르는 동작이 있으면 페이스를 믿기 어려워서 뺀다
     roundSec += per * n; roundUnits += n; byD[d] = (byD[d] || 0) + per * n;
   }
@@ -107,12 +135,18 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
   for (const w of ws) {
     const rounds = w.format === 'AMRAP' ? Math.max(1, Number((w.result.match(/^\d+/) || ['1'])[0])) : (w.sets || 1);
     for (const m of w.moves) {
-      const domain = DOMAIN_OF[m.key]; if (!domain) continue;
+      const one = repsOf(m.amount), domain = domainOf(m.key, w, one); if (!domain) continue;
+      const n = one * rounds;
+      if (isCardioKey(m.key) && !m.key.endsWith('-under')) {
+        // 유산소 거리: 길게 버틴 양만 ENDURANCE에. 속도는 아래 페이스로
+        if (domain !== 'ENDURANCE' || w.format === CARDIO || w.moves.length === 1) continue;
+        const a = get(m.key, (findMove(m.key)?.en || m.name) + ' 거리', 'ENDURANCE'); a.count++;
+        if (n > a.vol) a.vol = n;
+        continue;
+      }
       const a = get(m.key, findMove(m.key)?.en || m.name, domain); a.count++;
       const lb = maxLb(m.kg); if (lb > a.lb) a.lb = lb;
-      const n = repsOf(m.amount) * rounds;
-      if ((m.kind === 'd' || m.kind === 'c') && n > a.vol) a.vol = n;
-      if ((m.kind === 'r' || m.kind === 'w') && n > a.vol) a.vol = n;
+      if (n > a.vol) a.vol = n;
     }
     // 근력 기록(1RM 등): 이름에 동작명이 들어간 경우
     if (w.format === '근력' && w.result) {
@@ -143,7 +177,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
       if (sp.label === 'Roxzone') continue;
       const isRun = sp.label.startsWith('Run');
       const key = isRun ? 'hx:run' : 'hx:' + sp.label;
-      const a = get(key, isRun ? '하이록스 러닝 (1km)' : sp.label, isRun ? '엔진' : '하이록스');
+      const a = get(key, isRun ? '하이록스 러닝 (1km)' : sp.label, isRun ? 'ENDURANCE' : 'HYROX');
       a.count++;
       // 엘리트 기준: 남 1:05:00, 여 1:12:00 완주의 구간 비율
       const eliteTotal = g ? 4320 : 3900;
@@ -151,6 +185,20 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
       const sc = ((eliteTotal * share) / 100 / sp.sec) * 100;
       if (sc > a.best) { a.best = sc; a.note = hrs(sp.sec); }
     }
+  }
+
+  // 유산소 페이스 (CARDIO 기록, 유산소 하나만 있는 For Time)
+  for (const e of allEfforts(ws)) {
+    const d: Domain = e.sprint ? 'SPRINT' : 'ENDURANCE';
+    const a = get(`pace:${e.mod.id}${e.cal ? '-cal' : ''}:${d}`, `${e.mod.label}${e.cal ? ' CAL' : ''} 페이스`, d); a.count++;
+    const sc = effortScore(e, gender);
+    if (sc > a.best) { a.best = sc; a.note = `${paceText(e)}`; }
+  }
+  // 체조 기술 단계
+  for (const l of LADDERS) {
+    const top = ladderTop(ws, l); if (!top) continue;
+    const a = get('skill:' + l.id, `${l.title} 단계`, l.axis); a.count++;
+    a.best = top.rung.score; a.note = top.rung.name;
   }
 
   const items: Item[] = [];
@@ -185,7 +233,8 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
   const type = pickType({ sc, sorted, overall, total: ws.length, shortB, longB });
   const tags: string[] = [];
   if (shortB !== null && longB !== null) tags.push(shortB - longB > 12 ? '스프린터' : longB - shortB > 12 ? '디젤 엔진' : '페이스 균형');
-  if (sc('체조') >= 0 && sc('근력') >= 0) tags.push(sc('체조') > sc('근력') + 15 ? '맨몸 강자' : sc('근력') > sc('체조') + 15 ? '바벨 선호' : '');
+  const grp = (i: number) => { const v = GROUPS[i].axes.map(sc).filter((x) => x >= 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : -1; };
+  if (grp(0) >= 0 && grp(1) >= 0) tags.push(grp(1) > grp(0) + 15 ? '맨몸 강자' : grp(0) > grp(1) + 15 ? '바벨 선호' : '');
   if (FEATURES.hyrox && ws.filter((w) => w.sport === 'hyrox').length >= 2) tags.push('하이록스 러너');
   const recent = ws.filter((w) => Date.now() - new Date(w.date).getTime() < 28 * 86400000).length;
   if (recent >= 16) tags.push('주 4회 이상 꾸준러');
@@ -199,20 +248,23 @@ function pickType({ sc, sorted, overall, total, shortB, longB }: { sc: (d: Domai
   if (overall! >= 75 && spread <= 20) return { name: '파이어브리더', en: 'Firebreather', desc: '모든 영역이 높고 고르게 강해요. 어떤 WOD가 나와도 겁먹지 않는 타입.' };
   if (spread <= 15) return { name: '육각형 올라운더', en: 'All-rounder', desc: '약점 없이 고르게 발달했어요. 크로스핏이 추구하는 "GPP" 그 자체.' };
   const two = (a: Domain, b: Domain) => sc(a) >= 0 && sc(b) >= 0 && sorted.slice(0, 2).every((x) => x.d === a || x.d === b);
-  if (two('근력', '엔진')) return { name: '하이브리드 애슬릿', en: 'Hybrid Athlete', desc: '무게도 들고 오래 달리기도 하는 타입. ' + (FEATURES.hyrox ? '하이록스에 특히 잘 맞아요.' : '고중량 섞인 긴 WOD에 강해요.') };
-  if (two('근력', '역도')) return { name: '바벨 몬스터', en: 'Barbell Monster', desc: '바벨만 보면 신나는 타입. 무거운 WOD에서 순위를 끌어올려요.' };
-  if (two('체조', '근지구력')) return { name: '맨몸 스페셜리스트', en: 'Bodyweight Specialist', desc: '가벼운 몸으로 빠르게 반복하는 데 강해요. 체조가 많은 WOD가 기회.' };
-  if (two('엔진', '근지구력')) return { name: '메트콘 머신', en: 'Metcon Machine', desc: '숨이 턱까지 차도 멈추지 않는 타입. 긴 메트콘에서 빛나요.' };
-  if (two('엔진', '하이록스')) return { name: '하이록스 레이서', en: 'HYROX Racer', desc: '달리고 밀고 끄는 데 최적화된 몸. 대회 페이스 관리가 무기예요.' };
+  if (two('STRENGTH', 'OLYMPIC')) return { name: '바벨 몬스터', en: 'Barbell Monster', desc: '바벨만 보면 신나는 타입. 무거운 WOD에서 순위를 끌어올려요.' };
+  if (two('PULL', 'PUSH')) return { name: '짐내스트', en: 'Gymnast', desc: '당기고 미는 맨몸 기술이 모두 좋아요. 체조가 많은 WOD가 기회.' };
+  if (two('SPRINT', 'ENDURANCE')) return { name: '엔진', en: 'Engine', desc: '짧게도 길게도 숨이 강한 타입. Run·Row가 들어가면 앞서 나가요.' };
+  if (two('STRENGTH', 'ENDURANCE')) return { name: '하이브리드 애슬릿', en: 'Hybrid Athlete', desc: '무게도 들고 오래 달리기도 하는 타입. ' + (FEATURES.hyrox ? '하이록스에 특히 잘 맞아요.' : '고중량 섞인 긴 WOD에 강해요.') };
+  if (two('SPRINT', 'PULL') || two('SPRINT', 'PUSH')) return { name: '메트콘 머신', en: 'Metcon Machine', desc: '맨몸 동작을 빠르게 몰아치는 타입. 짧고 강한 메트콘에서 빛나요.' };
+  if (two('OLYMPIC', 'SPRINT')) return { name: '파워 스프린터', en: 'Power Sprinter', desc: '폭발력과 스피드가 무기. Grace·Fran 같은 짧은 WOD에 강해요.' };
+  if (two('ENDURANCE', 'HYROX')) return { name: '하이록스 레이서', en: 'HYROX Racer', desc: '달리고 밀고 끄는 데 최적화된 몸. 대회 페이스 관리가 무기예요.' };
   if (shortB !== null && longB !== null && shortB - longB > 15) return { name: '스프린터', en: 'Sprinter', desc: '짧고 강한 WOD(Fran·Grace)에 강해요. 긴 WOD에선 페이스 조절이 숙제.' };
   if (shortB !== null && longB !== null && longB - shortB > 15) return { name: '디젤', en: 'Diesel', desc: '시작은 조용하지만 끝까지 같은 속도로 가는 타입. Murph 같은 긴 WOD에 강해요.' };
   const byTop: Record<Domain, AthleteType> = {
-    근력: sc('엔진') >= 0 && sc('엔진') < 40 ? { name: '그라인더', en: 'Grinder', desc: '힘은 넘치지만 심폐가 숙제. 무거운 WOD를 묵묵히 갈아내는 타입.' } : { name: '파워리프터형', en: 'Powerlifter', desc: '스쿼트·데드 같은 최대 근력이 무기예요.' },
-    역도: { name: '바벨 장인', en: 'Barbell Technician', desc: 'Snatch·Clean 기술이 좋아요. 역도가 들어간 WOD에서 차이를 벌려요.' },
-    체조: { name: '짐내스트', en: 'Gymnast', desc: 'Pull-up·Muscle-up·HSPU 같은 체조 기술이 강점이에요.' },
-    엔진: { name: '엔진형', en: 'Engine', desc: '심폐 지구력이 무기. Run·Row가 들어가면 앞서 나가요.' },
-    근지구력: { name: '메트콘 머신', en: 'Metcon Machine', desc: 'Wall Ball·Burpee 같은 고반복을 쉬지 않고 이어 가는 타입.' },
-    하이록스: { name: '스테이션 킬러', en: 'Station Killer', desc: '슬레드·캐리 같은 하이록스 스테이션에 강해요.' }
+    STRENGTH: sc('ENDURANCE') >= 0 && sc('ENDURANCE') < 40 ? { name: '그라인더', en: 'Grinder', desc: '힘은 넘치지만 긴 유산소가 숙제. 무거운 WOD를 묵묵히 갈아내는 타입.' } : { name: '파워리프터형', en: 'Powerlifter', desc: 'Squat·Deadlift 같은 최대 근력이 무기예요.' },
+    OLYMPIC: { name: '바벨 장인', en: 'Barbell Technician', desc: 'Snatch·Clean 기술이 좋아요. 역도가 들어간 WOD에서 차이를 벌려요.' },
+    PULL: { name: '바 스페셜리스트', en: 'Bar Specialist', desc: 'Pull-up·Muscle-up·T2B 같은 철봉 기술이 강점이에요.' },
+    PUSH: { name: '핸드스탠드 마스터', en: 'Handstand Master', desc: 'HSPU·Handstand Walk 같은 미는 맨몸 기술이 강점이에요.' },
+    SPRINT: { name: '스프린터', en: 'Sprinter', desc: '짧고 센 구간에 강해요. 500m Row·400m Run에서 앞서 나가요.' },
+    ENDURANCE: { name: '디젤 엔진', en: 'Diesel Engine', desc: '오래 같은 속도로 가는 심폐 지구력이 무기예요. 긴 WOD에서 빛나요.' },
+    HYROX: { name: '스테이션 킬러', en: 'Station Killer', desc: '슬레드·캐리 같은 하이록스 스테이션에 강해요.' }
   };
   return byTop[top.d];
 }
