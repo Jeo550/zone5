@@ -9,21 +9,27 @@ import { LADDERS, ladderTop } from './skills';
 // 운동 기록만으로 폰 안에서 계산하는 강점·약점 분석 (대략적인 지표)
 
 // 2026-12-01 Jay: 크로스핏 3영역을 각각 둘로 나눈 6축 (A안)
-export type Domain = 'STRENGTH' | 'OLYMPIC' | 'PULL' | 'PUSH' | 'SPRINT' | 'ENDURANCE' | 'HYROX';
-export const DOMAINS: Domain[] = (['STRENGTH', 'OLYMPIC', 'PULL', 'PUSH', 'SPRINT', 'ENDURANCE', 'HYROX'] as Domain[]).filter((d) => FEATURES.hyrox || d !== 'HYROX');
-export const GROUPS: { name: string; axes: Domain[] }[] = [
+export type Domain = 'STRENGTH' | 'OLYMPIC' | 'GYMNASTICS' | 'PULL' | 'PUSH' | 'SPRINT' | 'ENDURANCE' | 'HYROX';
+export const DOMAINS: Domain[] = (['STRENGTH', 'OLYMPIC', 'GYMNASTICS', 'PULL', 'PUSH', 'SPRINT', 'ENDURANCE', 'HYROX'] as Domain[]).filter((d) =>
+  (FEATURES.hyrox || d !== 'HYROX') && (FEATURES.splitGym ? d !== 'GYMNASTICS' : d !== 'PULL' && d !== 'PUSH') && (FEATURES.splitCardio || d !== 'SPRINT'));
+// 합친 축: PULL·PUSH → GYMNASTICS, SPRINT → ENDURANCE(심폐지구력)
+// 화면에 보이는 축 이름: 합친 심폐지구력은 ENGINE
+export const axisName = (d: Domain): string => (d === 'ENDURANCE' && !FEATURES.splitCardio ? 'ENGINE' : d);
+export const norm = (d: Domain): Domain => (!FEATURES.splitCardio && d === 'SPRINT' ? 'ENDURANCE' : !FEATURES.splitGym && (d === 'PULL' || d === 'PUSH') ? 'GYMNASTICS' : d);
+export const GROUPS: { name: string; axes: Domain[] }[] = ([
   { name: 'WEIGHTLIFTING', axes: ['STRENGTH', 'OLYMPIC'] },
-  { name: 'GYMNASTICS', axes: ['PULL', 'PUSH'] },
+  { name: 'GYMNASTICS', axes: ['GYMNASTICS', 'PULL', 'PUSH'] },
   { name: 'MONOSTRUCTURAL', axes: ['SPRINT', 'ENDURANCE'] }
-];
+] as { name: string; axes: Domain[] }[]).map((g) => ({ ...g, axes: g.axes.filter((d) => DOMAINS.includes(d)) })).filter((g) => g.axes.length);
 export const groupOf = (d: Domain) => GROUPS.findIndex((g) => g.axes.includes(d));
 export const DOMAIN_DESC: Record<Domain, string> = {
   STRENGTH: '무게를 천천히 이기는 힘. Squat·Deadlift·Press·Thruster·Wall Ball',
   OLYMPIC: '빠르게 들어 올리는 폭발력. Snatch·Clean·Jerk·DB Snatch',
+  GYMNASTICS: '맨몸 기술과 반복. Pull-up·C2B·Muscle-up·T2B·HSPU·Dip·Burpee·Box Jump·Pistol',
   PULL: '당기기·매달리기·코어. Pull-up·C2B·Muscle-up·T2B·Rope',
   PUSH: '밀기·물구나무·맨몸 하체. HSPU·Dip·Push-up·Burpee·Box Jump·Pistol',
   SPRINT: '짧고 센 유산소. 1km 이하 Run·Row·Ski, 30cal 이하, 줄넘기, 12분 안의 와드',
-  ENDURANCE: '길게 버티는 유산소. 1km 넘는 Run·Row·Ski, Swim, 12분 넘는 와드',
+  ENDURANCE: FEATURES.splitCardio ? '길게 버티는 유산소. 1km 넘는 Run·Row·Ski, Swim, 12분 넘는 와드' : '심폐지구력. Run·Row·Ski·Bike·줄넘기 페이스와 거리, 와드 속도',
   HYROX: '슬레드·캐리·런지 등 하이록스 스테이션'
 };
 
@@ -36,12 +42,12 @@ const DOMAIN_OF: Record<string, Domain> = {
 };
 // 유산소는 길이에 따라 SPRINT/ENDURANCE: 한 번의 노력 크기, 섞인 와드면 와드 길이(12분)로 나눈다
 function domainOf(key: string, w: Workout, amount: number): Domain | undefined {
-  if (!isCardioKey(key)) return DOMAIN_OF[key];
-  if (w.moves.length === 1 || w.format === CARDIO) return isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE';
+  if (!isCardioKey(key)) return DOMAIN_OF[key] && norm(DOMAIN_OF[key]);
+  if (w.moves.length === 1 || w.format === CARDIO) return norm(isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE');
   const sec = wodSeconds(w);
-  return sec === null ? (isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE') : sec <= 720 ? 'SPRINT' : 'ENDURANCE';
+  return norm(sec === null ? (isSprint(key, amount) ? 'SPRINT' : 'ENDURANCE') : sec <= 720 ? 'SPRINT' : 'ENDURANCE');
 }
-export const axisOfMove = (key: string): Domain | undefined => DOMAIN_OF[key] || (isCardioKey(key) ? 'SPRINT' : undefined);
+export const axisOfMove = (key: string): Domain | undefined => { const d = DOMAIN_OF[key] || (isCardioKey(key) ? 'SPRINT' : undefined); return d && norm(d); };
 
 // 무게 기준(lb, 남/여): 이 무게를 들면 100점에 가까움
 const ELITE_LB: Record<string, [number, number]> = {
@@ -130,7 +136,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
   if (!FEATURES.hyrox) ws = ws.filter((w) => w.sport !== 'hyrox');
   const g = gender === 'f' ? 1 : 0;
   const acc = new Map<string, { domain: Domain; name: string; best: number; lb: number; vol: number; count: number; note: string }>();
-  const get = (key: string, name: string, domain: Domain) => { let a = acc.get(key); if (!a) { a = { domain, name, best: 0, lb: 0, vol: 0, count: 0, note: '' }; acc.set(key, a); } return a; };
+  const get = (key: string, name: string, d0: Domain) => { const domain = norm(d0); let a = acc.get(key); if (!a) { a = { domain, name, best: 0, lb: 0, vol: 0, count: 0, note: '' }; acc.set(key, a); } return a; };
 
   for (const w of ws) {
     const rounds = w.format === 'AMRAP' ? Math.max(1, Number((w.result.match(/^\d+/) || ['1'])[0])) : (w.sets || 1);
@@ -190,7 +196,7 @@ export function analyze(ws: Workout[], gender: 'm' | 'f'): Analysis {
   // 유산소 페이스 (CARDIO 기록, 유산소 하나만 있는 For Time)
   for (const e of allEfforts(ws)) {
     const d: Domain = e.sprint ? 'SPRINT' : 'ENDURANCE';
-    const a = get(`pace:${e.mod.id}${e.cal ? '-cal' : ''}:${d}`, `${e.mod.label}${e.cal ? ' CAL' : ''} 페이스`, d); a.count++;
+    const a = get(`pace:${e.mod.id}${e.cal ? '-cal' : ''}:${norm(d)}`, `${e.mod.label}${e.cal ? ' CAL' : ''} 페이스`, d); a.count++;
     const sc = effortScore(e, gender);
     if (sc > a.best) { a.best = sc; a.note = `${paceText(e)}`; }
   }
@@ -249,6 +255,8 @@ function pickType({ sc, sorted, overall, total, shortB, longB }: { sc: (d: Domai
   if (spread <= 15) return { name: '육각형 올라운더', en: 'All-rounder', desc: '약점 없이 고르게 발달했어요. 크로스핏이 추구하는 "GPP" 그 자체.' };
   const two = (a: Domain, b: Domain) => sc(a) >= 0 && sc(b) >= 0 && sorted.slice(0, 2).every((x) => x.d === a || x.d === b);
   if (two('STRENGTH', 'OLYMPIC')) return { name: '바벨 몬스터', en: 'Barbell Monster', desc: '바벨만 보면 신나는 타입. 무거운 WOD에서 순위를 끌어올려요.' };
+  if (two('GYMNASTICS', 'ENDURANCE')) return { name: '메트콘 머신', en: 'Metcon Machine', desc: '맨몸 동작을 쉬지 않고 이어 가는 타입. 체조와 유산소가 섞인 메트콘에서 빛나요.' };
+  if (two('GYMNASTICS', 'OLYMPIC')) return { name: '컴플리트 애슬릿', en: 'Complete Athlete', desc: '바벨 기술과 맨몸 기술이 모두 좋아요. 스킬이 많은 WOD가 기회.' };
   if (two('PULL', 'PUSH')) return { name: '짐내스트', en: 'Gymnast', desc: '당기고 미는 맨몸 기술이 모두 좋아요. 체조가 많은 WOD가 기회.' };
   if (two('SPRINT', 'ENDURANCE')) return { name: '엔진', en: 'Engine', desc: '짧게도 길게도 숨이 강한 타입. Run·Row가 들어가면 앞서 나가요.' };
   if (two('STRENGTH', 'ENDURANCE')) return { name: '하이브리드 애슬릿', en: 'Hybrid Athlete', desc: '무게도 들고 오래 달리기도 하는 타입. ' + (FEATURES.hyrox ? '하이록스에 특히 잘 맞아요.' : '고중량 섞인 긴 WOD에 강해요.') };
@@ -260,6 +268,7 @@ function pickType({ sc, sorted, overall, total, shortB, longB }: { sc: (d: Domai
   const byTop: Record<Domain, AthleteType> = {
     STRENGTH: sc('ENDURANCE') >= 0 && sc('ENDURANCE') < 40 ? { name: '그라인더', en: 'Grinder', desc: '힘은 넘치지만 긴 유산소가 숙제. 무거운 WOD를 묵묵히 갈아내는 타입.' } : { name: '파워리프터형', en: 'Powerlifter', desc: 'Squat·Deadlift 같은 최대 근력이 무기예요.' },
     OLYMPIC: { name: '바벨 장인', en: 'Barbell Technician', desc: 'Snatch·Clean 기술이 좋아요. 역도가 들어간 WOD에서 차이를 벌려요.' },
+    GYMNASTICS: { name: '짐내스트', en: 'Gymnast', desc: 'Pull-up·Muscle-up·HSPU 같은 맨몸 기술이 강점이에요.' },
     PULL: { name: '바 스페셜리스트', en: 'Bar Specialist', desc: 'Pull-up·Muscle-up·T2B 같은 철봉 기술이 강점이에요.' },
     PUSH: { name: '핸드스탠드 마스터', en: 'Handstand Master', desc: 'HSPU·Handstand Walk 같은 미는 맨몸 기술이 강점이에요.' },
     SPRINT: { name: '스프린터', en: 'Sprinter', desc: '짧고 센 구간에 강해요. 500m Row·400m Run에서 앞서 나가요.' },

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ABILITY_UP_KEY, type AbilityUp } from './lib/analysis';
+import { ABILITY_UP_KEY, axisName, type AbilityUp } from './lib/analysis';
 
 function read(id: number): AbilityUp | null {
   try { const v = JSON.parse(sessionStorage.getItem(ABILITY_UP_KEY) || 'null') as AbilityUp | null; return v && v.id === id ? v : null; } catch { return null; }
@@ -40,7 +40,7 @@ export function AbilityUpCard({ id }: { id: number }) {
           {(bests.length > 0 || again.length > 0) && <span className="display" style={{ fontSize: 16, letterSpacing: 1, color: 'var(--muted)' }}>ABILITY UP</span>}
           {up.rows.map((r) => (
             <div key={r.d} className="between">
-              <span style={{ fontWeight: 700 }}>{r.d}</span>
+              <span style={{ fontWeight: 700 }}>{axisName(r.d)}</span>
               <span className="num">
                 <span className="muted">{r.from ?? '—'} → </span>
                 <b style={{ fontSize: 18 }}>{r.to}</b>

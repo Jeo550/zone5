@@ -6,7 +6,7 @@ import { go } from '../App';
 import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession } from '../App';
-import { analyze, axisOfMove, DOMAIN_DESC, GROUPS, groupOf, type Domain, type Item } from '../lib/analysis';
+import { analyze, axisName, axisOfMove, DOMAIN_DESC, GROUPS, groupOf, norm, type Domain, type Item } from '../lib/analysis';
 import { allEfforts, amountText, mmss, MODALITIES, monthlyVolume, paceOf, type Effort } from '../lib/cardio';
 import { LADDERS, ladderState } from '../lib/skills';
 import { avgDomainScores, bandIdx, beatPct, fmtVal, METRICS, myBests, quantOf, SOURCES, type Metric, type Quant } from '../lib/norms';
@@ -18,8 +18,8 @@ function Radar({ data, sel, onSel, avg }: { data: { d: Domain; score: number | n
   const poly = (r: (i: number) => number) => data.map((_, i) => pt(i, r(i)).join(',')).join(' ');
   const inner = R * Math.cos(Math.PI / n);
   return (
-    <svg viewBox={`-20 0 ${S + 40} ${S}`} width="100%" style={{ maxWidth: 360, alignSelf: 'center' }} role="img" aria-label={'영역별 점수: ' + data.map((x) => `${x.d} ${x.score ?? '없음'}`).join(', ')}>
-      {data.map((x, i) => { const g = groupOf(x.d); if (g < 0 || i % 2 || data[i + 1] && groupOf(data[i + 1].d) !== g) return null; return <polygon key={'g' + i} points={`${C},${C} ${pt(i - 0.5, inner)} ${pt(i, R)} ${pt(i + 1, R)} ${pt(i + 1.5, inner)}`} fill={GROUP_FILL[g]} />; })}
+    <svg viewBox={`-20 0 ${S + 40} ${S}`} width="100%" style={{ maxWidth: 360, alignSelf: 'center' }} role="img" aria-label={'영역별 점수: ' + data.map((x) => `${axisName(x.d)} ${x.score ?? '없음'}`).join(', ')}>
+      {GROUPS.every((g) => g.axes.length === 2) && data.map((x, i) => { const g = groupOf(x.d); if (g < 0 || i % 2 || data[i + 1] && groupOf(data[i + 1].d) !== g) return null; return <polygon key={'g' + i} points={`${C},${C} ${pt(i - 0.5, inner)} ${pt(i, R)} ${pt(i + 1, R)} ${pt(i + 1.5, inner)}`} fill={GROUP_FILL[g]} />; })}
       {[0.25, 0.5, 0.75, 1].map((k) => <polygon key={k} points={poly(() => R * k)} fill="none" stroke="var(--line2)" />)}
       {data.map((_, i) => { const [x, y] = pt(i, R); return <line key={i} x1={C} y1={C} x2={x} y2={y} stroke="var(--line)" />; })}
       {avg && <polygon points={poly((i) => (R * (avg[data[i].d] || 0)) / 100)} fill="none" stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="4 4" />}
@@ -30,7 +30,7 @@ function Radar({ data, sel, onSel, avg }: { data: { d: Domain; score: number | n
         return (
           <g key={x.d} onClick={() => onSel(x.d)} style={{ cursor: 'pointer' }}>
             <rect x={lx - 44} y={ly - 18} width="88" height="36" fill="transparent" />
-            <text x={lx} y={ly - 2} textAnchor="middle" fontSize="15" fill={sel === x.d ? 'var(--accent-text)' : 'var(--text)'} fontFamily="var(--display)">{x.d}</text>
+            <text x={lx} y={ly - 2} textAnchor="middle" fontSize="15" fill={sel === x.d ? 'var(--accent-text)' : 'var(--text)'} fontFamily="var(--display)">{axisName(x.d)}</text>
             <text x={lx} y={ly + 13} textAnchor="middle" fontSize="12" fill="var(--muted)" fontFamily="var(--num)">{x.score ?? '—'}</text>
           </g>
         );
@@ -39,12 +39,18 @@ function Radar({ data, sel, onSel, avg }: { data: { d: Domain; score: number | n
   );
 }
 
+const KO: Partial<Record<Domain, string>> = { STRENGTH: '근력', OLYMPIC: '역도', GYMNASTICS: '체조', PULL: '당기기', PUSH: '밀기', SPRINT: '스프린트', ENDURANCE: FEATURES.splitCardio ? '지구력' : '심폐지구력' };
+// 능력치 그래프 모양: diamond = 다각형(4축이면 다이아몬드) + 막대 목록, bars = 굵은 가로 막대만
+const CHART: 'diamond' | 'bars' = 'diamond';
+
 export function AthleteCard() {
   const { profile } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
   const [sel, setSel] = useState<Domain | null>(null);
   const a = analyze(ws, profile.gender);
-  const cur = sel ? a.domains.find((x) => x.d === sel)! : null;
+  const cur = sel ? a.domains.find((x) => x.d === sel) || null : null;
+  const few = a.domains.length <= 4; // 축이 적으면 영역 제목 없이
+  const big = CHART === 'bars';
   const avg = avgDomainScores(profile);
   const band = bandIdx(profile);
 
@@ -59,18 +65,21 @@ export function AthleteCard() {
 
       <div className="card col" style={{ gap: 8 }}>
         <div className="between"><h2 className="h2">STRENGTHS</h2>{a.overall !== null && <span className="small muted">OVERALL <b className="num" style={{ color: 'var(--text)', fontSize: 18 }}>{a.overall}</b></span>}</div>
-        <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={FEATURES.averages ? avg : undefined} />
+        {CHART === 'diamond' && <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={FEATURES.averages ? avg : undefined} />}
         {FEATURES.averages && <span className="small muted" style={{ textAlign: 'center', fontSize: 11 }}><span style={{ color: 'var(--accent-line)' }}>■</span> 나 · <span style={{ letterSpacing: -1 }}>- - -</span> {band.label} 평균</span>}
-        {(a.strong || a.weak) && <span className="small muted" style={{ textAlign: 'center' }}>{a.strong && <>강점 <b style={{ color: 'var(--text)' }}>{a.strong}</b></>}{a.strong && a.weak && ' · '}{a.weak && <>보완 <b style={{ color: 'var(--accent-text)' }}>{a.weak}</b></>}</span>}
+        {(a.strong || a.weak) && <span className="small muted" style={{ textAlign: 'center' }}>{a.strong && <>강점 <b style={{ color: 'var(--text)' }}>{axisName(a.strong)}</b></>}{a.strong && a.weak && ' · '}{a.weak && <>보완 <b style={{ color: 'var(--accent-text)' }}>{axisName(a.weak)}</b></>}</span>}
         <div className="col" style={{ gap: 0 }}>
           {GROUPS.map((g) => (
             <div key={g.name} className="col" style={{ gap: 0 }}>
-              <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 8 }}>{g.name}</span>
+              {!few && <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 8 }}>{g.name}</span>}
               {a.domains.filter((x) => g.axes.includes(x.d)).map((x) => (
-                <button key={x.d} type="button" className="toggle-row" aria-expanded={sel === x.d} onClick={() => setSel(sel === x.d ? null : x.d)} style={{ minHeight: 44 }}>
-                  <span className="display" style={{ width: 96, textAlign: 'left', fontSize: 15, color: sel === x.d ? 'var(--accent-text)' : 'var(--text)' }}>{x.d}</span>
-                  <span style={{ flex: 1, height: 6, background: 'var(--line)', borderRadius: 3, margin: '0 10px', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: (x.score ?? 0) + '%', background: x.d === a.weak ? 'var(--accent-line)' : 'var(--text2)' }} /></span>
-                  <span className="num" style={{ width: 30, textAlign: 'right' }}>{x.score ?? '—'}</span>
+                <button key={x.d} type="button" className="toggle-row" aria-expanded={sel === x.d} onClick={() => setSel(sel === x.d ? null : x.d)} style={{ minHeight: big ? 64 : 44 }}>
+                  <span className="col" style={{ gap: 0, width: big ? 118 : 104, alignItems: 'flex-start' }}>
+                    <span className="display" style={{ fontSize: big ? 19 : 15, color: sel === x.d ? 'var(--accent-text)' : 'var(--text)' }}>{axisName(x.d)}</span>
+                    {few && <span className="small muted" style={{ fontSize: 11 }}>{KO[x.d]}</span>}
+                  </span>
+                  <span style={{ flex: 1, height: big ? 14 : 6, background: 'var(--line)', borderRadius: 7, margin: '0 10px', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: (x.score ?? 0) + '%', background: x.d === a.weak ? 'var(--accent-line)' : 'var(--text2)', borderRadius: 7 }} /></span>
+                  <span className="num" style={{ width: big ? 40 : 30, textAlign: 'right', fontSize: big ? 24 : undefined, fontWeight: big ? 800 : undefined }}>{x.score ?? '—'}</span>
                 </button>
               ))}
             </div>
@@ -151,10 +160,10 @@ function AxisDetail({ ws, cur, gender }: { ws: Workout[]; cur: { d: Domain; scor
   const d = cur.d;
   return (
     <div className="col" style={{ gap: 10, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
-      <div className="between"><span className="display" style={{ fontSize: 24, letterSpacing: 0.5 }}>{d}</span><span className="num" style={{ fontSize: 24, color: 'var(--accent-text)', fontWeight: 800 }}>{cur.score ?? '—'}</span></div>
+      <div className="between"><span className="display" style={{ fontSize: 24, letterSpacing: 0.5 }}>{axisName(d)}</span><span className="num" style={{ fontSize: 24, color: 'var(--accent-text)', fontWeight: 800 }}>{cur.score ?? '—'}</span></div>
       <span className="small muted" style={{ marginTop: -8 }}>{DOMAIN_DESC[d]}</span>
       {(d === 'STRENGTH' || d === 'OLYMPIC') && <LoadDetail ws={ws} items={cur.items} />}
-      {(d === 'PULL' || d === 'PUSH') && <SkillDetail ws={ws} d={d} />}
+      {(d === 'PULL' || d === 'PUSH' || d === 'GYMNASTICS') && <SkillDetail ws={ws} d={d} />}
       {(d === 'SPRINT' || d === 'ENDURANCE') && <CardioDetail ws={ws} d={d} gender={gender} />}
       {cur.items.length > 0 && (
         <div className="col" style={{ gap: 6 }}>
@@ -205,9 +214,9 @@ function LoadDetail({ ws, items }: { ws: Workout[]; items: Item[] }) {
 }
 
 // PULL · PUSH: 위는 기술 사다리, 아래는 한 와드에서 한 개수
-function SkillDetail({ ws, d }: { ws: Workout[]; d: 'PULL' | 'PUSH' }) {
-  const ladders = LADDERS.filter((l) => l.axis === d).map((l) => ({ l, st: ladderState(ws, l) }));
-  const shown = ladders.filter((x, i) => i === 0 || x.st.some((s) => s.first));
+function SkillDetail({ ws, d }: { ws: Workout[]; d: 'PULL' | 'PUSH' | 'GYMNASTICS' }) {
+  const ladders = LADDERS.filter((l) => norm(l.axis) === d).map((l) => ({ l, st: ladderState(ws, l) }));
+  const shown = ladders.filter((x, i) => i === 0 || (d === 'GYMNASTICS' && x.l.id === 'hand') || x.st.some((s) => s.first));
   const rows = new Map<string, { label: string; v: number; on: boolean; date: string }[]>();
   for (const w of [...ws].sort((a, b) => a.date.localeCompare(b.date))) {
     const rounds = w.format === 'AMRAP' ? Math.max(1, Number((w.result.match(/^\d+/) || ['1'])[0])) : (w.sets || 1);
@@ -253,7 +262,7 @@ function SkillDetail({ ws, d }: { ws: Workout[]; d: 'PULL' | 'PUSH' }) {
 // SPRINT · ENDURANCE: 종목별 페이스 + 거리별 최고 (+ 월별 거리)
 function CardioDetail({ ws, d, gender }: { ws: Workout[]; d: 'SPRINT' | 'ENDURANCE'; gender: 'm' | 'f' }) {
   void gender;
-  const efs = allEfforts(ws).filter((e) => e.sprint === (d === 'SPRINT'));
+  const efs = allEfforts(ws).filter((e) => !FEATURES.splitCardio || e.sprint === (d === 'SPRINT'));
   const mods = MODALITIES.filter((m) => efs.some((e) => e.mod.id === m.id) || (d === 'ENDURANCE' && monthlyVolume(ws, m.id).length)).sort((a, b) => efs.filter((e) => e.mod.id === b.id).length - efs.filter((e) => e.mod.id === a.id).length);
   const [mid, setMid] = useState(mods[0]?.id || '');
   const m = mods.find((x) => x.id === mid) || mods[0];
