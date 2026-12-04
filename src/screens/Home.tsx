@@ -135,7 +135,10 @@ export function Home() {
                 </a>
                 <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: '0 6px' }} aria-label={p.name + ' 지우기'} onClick={async () => { if (confirm(`넣어 둔 와드 "${p.name}"를 지울까요?`)) { await db.plans.delete(p.id!); toast('지웠어요'); } }}>✕</button>
               </div>
-              <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} onClick={() => go('record?plan=' + p.id)}>Add Result</button>
+              <div className="grid2" style={{ gridTemplateColumns: '1fr 2fr' }}>
+                <button type="button" className="btn" style={{ minHeight: 48 }} onClick={() => go('record?pre=1&plan=' + p.id)}>Edit WOD</button>
+                <button type="button" className="btn btn-primary" style={{ minHeight: 48 }} onClick={() => go('record?plan=' + p.id)}>Add Result</button>
+              </div>
             </div>
           ))}
       </section>

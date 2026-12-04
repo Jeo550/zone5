@@ -34,6 +34,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   const [pending, setPending] = useState<MoveDef | null>(null);
   const [amount, setAmount] = useState('');
   const [kg, setKg] = useState('');
+  const [editIdx, setEditIdx] = useState<number | null>(null); // 고치는 중인 동작 줄
+  const [mvName, setMvName] = useState(''); // 직접 추가한 동작 이름 고치기
   const [result, setResult] = useState('');
   const [duration, setDuration] = useState('');
   const [rx, setRx] = useState(true);
@@ -200,12 +202,26 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     go('timer');
   };
 
-  const pick = (m: MoveDef) => { setPending(m); setAmount(''); setKg(''); setQ(''); };
+  const pick = (m: MoveDef) => { setPending(m); setAmount(''); setKg(''); setQ(''); setEditIdx(null); setMvName(m.ko); };
+  const isCustom = (key: string) => key.startsWith('custom-');
+  // 저장된 동작 줄 고치기: 눌러서 횟수·무게(직접 추가한 동작은 이름도)를 바꿈
+  const editMove = (i: number) => {
+    const mv = moves[i];
+    const def = findMove(mv.key);
+    setPending(def ? { ...def, kind: mv.kind } : { key: mv.key, en: '', ko: mv.name, kind: mv.kind, muscles: [] });
+    setAmount(mv.amount); setKg(mv.kg || ''); setMvName(mv.name); setEditIdx(i); setQ('');
+  };
+  const cancelMove = () => { setPending(null); setEditIdx(null); };
   const addMove = () => {
     if (!pending) return;
-    setMoves([...moves, { key: pending.key, name: pending.en || pending.ko, kind: pending.kind, amount: amount.trim(), kg: KIND[pending.kind].weight && kg.trim() ? kg.trim() : undefined }]);
-    setPending(null);
+    const custom = isCustom(pending.key) && mvName.trim();
+    const mv: Move = { key: pending.key, name: custom ? mvName.trim() : pending.en || pending.ko, kind: pending.kind, amount: amount.trim(), kg: KIND[pending.kind].weight && kg.trim() ? kg.trim() : undefined };
+    if (editIdx !== null && moves[editIdx]) setMoves(moves.map((m, j) => (j === editIdx ? mv : m)));
+    else setMoves([...moves, mv]);
+    setPending(null); setEditIdx(null);
   };
+  const moveUp = (i: number) => { if (i <= 0) return; const next = [...moves]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; setMoves(next); if (editIdx === i) setEditIdx(i - 1); else if (editIdx === i - 1) setEditIdx(i); };
+  const removeMove = (i: number) => { setMoves(moves.filter((_, j) => j !== i)); if (editIdx !== null) cancelMove(); };
   const toggleTag = (t: string) => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
 
   const save = async () => {
@@ -237,6 +253,19 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     toast(pr ? '새 PR이에요! 🔥' : '저장했어요');
     go('share?id=' + id);
   };
+
+  const moveCard = pending ? (
+          <div className="card col" style={{ gap: 10, border: '1px solid var(--accent-border)' }}>
+            <div className="between"><span style={{ fontWeight: 700 }}>{editIdx !== null && <span className="display" style={{ color: 'var(--accent-text)', letterSpacing: 1, marginRight: 6 }}>EDIT {editIdx + 1}</span>}{isCustom(pending.key) ? mvName || pending.ko : pending.en || pending.ko} <span className="muted small">{pending.en ? pending.ko : ''}</span></span><button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={cancelMove}>Cancel</button></div>
+            {isCustom(pending.key) && editIdx !== null && <label className="label">동작 이름<input value={mvName} onChange={(e) => setMvName(e.target.value)} /></label>}
+            <span className="small muted">{KIND[pending.kind].hint}{KIND[pending.kind].weight ? ' · 라운드마다 무게가 다르면 쉼표로 (95,115,135), 소수점도 돼요' : ''}</span>
+            <div className={KIND[pending.kind].weight ? 'grid2' : ''}>
+              <label className="label">{KIND[pending.kind].amountLabel}<input ref={amountRef} className="num" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={KIND[pending.kind].ph} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>
+              {KIND[pending.kind].weight && <label className="label">무게 lb<input className="num" inputMode="text" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="95 또는 95,115,135" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>}
+            </div>
+            <button type="button" className="btn btn-light" onClick={addMove}>{editIdx !== null ? 'Save' : 'Add'}</button>
+          </div>
+  ) : null;
 
   if (!loaded) return <main className="screen" />;
 
@@ -328,24 +357,16 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       ) : (
       <section className="col" style={{ gap: 8 }}>
         <h2 className="h2">Movements</h2>
+        {moves.length > 0 && <span className="small muted" style={{ marginTop: -4 }}>동작을 누르면 횟수·무게를 고칠 수 있어요.</span>}
         {moves.map((m, i) => (
-          <div key={i} className="list-row">
+          <div key={i} className="list-row" style={editIdx === i ? { borderColor: 'var(--accent-line)', color: 'var(--accent-text)' } : undefined}>
             <span className="num muted" style={{ width: 20 }}>{i + 1}</span>
-            <span style={{ flex: 1 }}>{moveText(m)}</span>
-            <button type="button" className="btn-ghost btn" style={{ minHeight: 40, padding: '0 8px' }} aria-label={moveName(m) + ' 빼기'} onClick={() => setMoves(moves.filter((_, j) => j !== i))}>✕</button>
+            <button type="button" onClick={() => editMove(i)} aria-label={moveName(m) + ' 고치기'} style={{ flex: 1, background: 'transparent', border: 'none', padding: '8px 0', textAlign: 'left', color: 'inherit', font: 'inherit' }}>{moveText(m)}</button>
+            {i > 0 && <button type="button" className="btn-ghost btn" style={{ minHeight: 40, padding: '0 8px' }} aria-label={moveName(m) + ' 위로'} onClick={() => moveUp(i)}>↑</button>}
+            <button type="button" className="btn-ghost btn" style={{ minHeight: 40, padding: '0 8px' }} aria-label={moveName(m) + ' 빼기'} onClick={() => removeMove(i)}>✕</button>
           </div>
-        ))}
-        {pending ? (
-          <div className="card col" style={{ gap: 10, border: '1px solid var(--accent-border)' }}>
-            <div className="between"><span style={{ fontWeight: 700 }}>{pending.en || pending.ko} <span className="muted small">{pending.en ? pending.ko : ''}</span></span><button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={() => setPending(null)}>Cancel</button></div>
-            <span className="small muted">{KIND[pending.kind].hint}{KIND[pending.kind].weight ? ' · 라운드마다 무게가 다르면 쉼표로 (95,115,135), 소수점도 돼요' : ''}</span>
-            <div className={KIND[pending.kind].weight ? 'grid2' : ''}>
-              <label className="label">{KIND[pending.kind].amountLabel}<input ref={amountRef} className="num" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={KIND[pending.kind].ph} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>
-              {KIND[pending.kind].weight && <label className="label">무게 lb<input className="num" inputMode="text" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="95 또는 95,115,135" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>}
-            </div>
-            <button type="button" className="btn btn-light" onClick={addMove}>Add</button>
-          </div>
-        ) : (
+        )).flatMap((row, i) => (editIdx === i && pending ? [row, <div key={'edit-' + i}>{moveCard}</div>] : [row]))}
+        {pending && editIdx === null ? moveCard : (
           <div className="col" style={{ gap: 6 }}>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="동작 검색: 한 글자만 쳐도 돼요 (예: ㅅ, 스, th)" aria-label="동작 검색" />
             {sugg.length > 0 && (
