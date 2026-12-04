@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
 import { drawOverlay, PRESET_COUNT, PRESET_ICONS } from './overlay';
+import { drawBlock, fitBlock, fitOne, minHeight, wodLines, wrapLine, type Block } from '../lib/wodblock';
 import { compareText, displayResult, labelDate, moveName, wodName, moveText, musclesOf, sameWod, streak } from '../lib/util';
 
 const W = 1080;
@@ -74,10 +75,9 @@ function place(src: { width: number; height: number }, H: number, zoom: number, 
   return { dw, dh, x: (W - dw) / 2 + cx, y: (H - dh) / 2 + cy, cx, cy };
 }
 
+// 큰 글씨 한 줄: 폭에 맞춰 줄이고, 최소 크기에서도 넘치면 더 줄임 (잘리지 않게)
 function fit(ctx: CanvasRenderingContext2D, text: string, max: number, start: number, min: number): number {
-  let px = Math.round(start);
-  while (px > min) { ctx.font = fontFor(text, px); if (ctx.measureText(text).width <= max) break; px -= 6; }
-  return px;
+  return fitOne(ctx, text, (px) => fontFor(text, px), max, start, min);
 }
 
 async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElement | null, o: Record<Opt, boolean>, st: number, tpl: Tpl, look: Look, meta: Meta = {}) {
@@ -136,8 +136,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
 
   const extras: string[] = [];
   if (o.level && level) extras.push(level);
-  if (o.moves && w.sport === 'crossfit' && w.sets && w.sets > 1) extras.push(`${w.sets} ${w.format === '근력' ? 'SETS' : 'ROUNDS'}`);
-  if (o.moves && w.moves.length) extras.push(...w.moves.slice(0, 5).map(moveText));
+  if (o.moves) extras.push(...wodLines(w)); // 와드 내용은 전부 (잘리지 않게 아래 exFit이 크기를 맞춤)
   if (o.muscles) { const ms = musclesOf(w); if (ms.length) extras.push(ms.join(' · ')); }
   if (o.streak && st > 1) extras.push(`${st}일 연속`);
   const res = displayResult(w.format, w.result) || w.format.toUpperCase();
@@ -152,12 +151,18 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     ctx.fillStyle = tc; ctx.textAlign = 'left'; ctx.fillText('PR', left + pad, y - 6 * k);
     ctx.fillStyle = fg;
   };
-  const lines = (list: string[], x: number, yBottom: number, align: CanvasTextAlign) => {
-    ctx.font = `400 ${Math.round(38 * ks)}px "Noto Sans KR"`; ctx.textAlign = align; ctx.globalAlpha = 0.85;
-    let y = yBottom;
-    for (let i = list.length - 1; i >= 0; i--) { ctx.fillText(list[i], x, y); y -= LH; }
-    ctx.globalAlpha = 1; ctx.textAlign = 'left';
-    return y + LH;
+  // 와드 줄(extras): 주어진 칸(room)에 다 들어가게 접고 줄임. 넉넉하면 원래 크기(38)
+  const EXF = (px: number) => `400 ${Math.round(px)}px "Noto Sans KR"`;
+  const EX0 = 38 * ks, EXMIN = 26 * ks;
+  const exFit = (list: string[], wMax: number, room: number, cols = true) => fitBlock(ctx, list, EXF, wMax, Math.max(0, room), EX0, EXMIN, LH / (38 * ks), cols);
+  /** 최소 글씨(EXMIN)로도 room에 안 들어갈 때 모자란 높이 → 큰 숫자를 그만큼 줄이는 데 씀 */
+  const exShort = (list: string[], wMax: number, room: number, cols = true) => Math.max(0, minHeight(ctx, list, EXF, wMax, EXMIN, LH / (38 * ks), cols) - room);
+  const exDraw = (b: Block, x: number, yTop: number, align: CanvasTextAlign) => { ctx.globalAlpha = 0.85; drawBlock(ctx, b, x, yTop, align); ctx.globalAlpha = 1; ctx.textAlign = 'left'; };
+  /** 아래(yBottom)에 붙여 그리고 블록 맨 위 y를 돌려줌 */
+  const lines = (list: string[], x: number, yBottom: number, align: CanvasTextAlign, room = yBottom - M * 0.6, wMax = maxW) => {
+    if (!list.length) return yBottom;
+    const b = exFit(list, wMax, room); exDraw(b, x, yBottom - b.h, align);
+    return yBottom - b.h;
   };
 
   const fmtBits = w.sport === 'crossfit' ? [w.format.toUpperCase(), w.rx ? 'RX' : 'SCALED'] : [...new Set(['HYROX', w.format.toUpperCase()])];
@@ -173,11 +178,16 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     ty += npx * 0.75 + 52 * ks;
     spaced(4 * ks); ctx.font = SG(30 * ks); ctx.globalAlpha = 0.85;
     ctx.fillText([...fmtBits, o.date ? dateTxt : ''].filter(Boolean).join(' · '), X, ty); ctx.globalAlpha = 1; spaced(0);
-    if (extras.length) { ty += 12 * ks; ctx.font = `400 ${Math.round(34 * ks)}px "Noto Sans KR"`; ctx.globalAlpha = 0.85; for (const e of extras) { ty += 50 * ks; ctx.fillText(e, X, ty); } ctx.globalAlpha = 1; }
     ctx.font = fontFor(res, 100); const w100 = ctx.measureText(res).width;
-    const px = Math.min(100 * (W * 1.06) / w100 * look.ts, H * 0.46);
-    ctx.font = fontFor(res, px);
+    let px = Math.min(100 * (W * 1.06) / w100 * look.ts, H * 0.46);
     const base = H - 18 * kb;
+    if (extras.length) {
+      const bTop = ty + 30 * ks, room = () => base - px * 0.8 - 40 * ks - bTop;
+      const d = exShort(extras, maxW, room());
+      if (d > 0) px = Math.max(px * 0.45, px - d / 0.8);
+      const b = exFit(extras, maxW, room()); exDraw(b, X, bTop, 'left'); ty = bTop + b.h;
+    }
+    ctx.font = fontFor(res, px);
     ctx.fillText(res, -14, base);
     const base2 = base - px * 0.86, top2 = base2 - px * 0.8;
     if (top2 > ty + 30 * ks) { ctx.lineWidth = 3; ctx.strokeStyle = fg; ctx.globalAlpha = 0.9; ctx.strokeText(res, -14, base2); ctx.globalAlpha = 1; }
@@ -191,24 +201,28 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     if (o.logo) { ctx.font = `400 ${Math.round(34 * ks)}px Anton`; const lw = ctx.measureText('ZONE5').width; logoAt(W - X - lw, yb, 34 * ks); }
     const l1 = yb - 50 * ks;
     ctx.fillRect(X, l1, maxW, 2);
-    const rpx = fit(ctx, res, maxW, 190 * k, 70);
+    let rpx = fit(ctx, res, maxW, 190 * k, 70);
+    const ryOf = () => l1 - 34 * k - rpx * 0.8 - 40 * k - 26 * ks;
+    if (extras.length) { const d = exShort(extras, maxW, ryOf() - 60 * ks - M * 0.6); if (d > 0) rpx = Math.max(rpx * 0.5, rpx - d / 0.8); }
     ctx.font = fontFor(res, rpx); ctx.fillText(res, X - 4, l1 - 34 * k);
     const l2 = l1 - 34 * k - rpx * 0.8 - 40 * k;
     ctx.fillRect(X, l2, maxW, 2);
     const ry = l2 - 26 * ks;
-    spaced(6 * ks); ctx.font = SG(32 * ks, 700); ctx.fillText(nm.slice(0, 26), X, ry);
-    ctx.textAlign = 'right';
     const tag = [w.sport === 'crossfit' ? (w.rx ? 'RX' : 'SC') : 'HX', showPR ? 'PR' : ''].filter(Boolean).join(' · ');
+    spaced(6 * ks); ctx.font = SG(32 * ks, 700); const tagW = ctx.measureText(tag).width;
+    let npx = 32 * ks; while (npx > 16 && (ctx.font = SG(npx, 700), ctx.measureText(nm).width > maxW - tagW - 40)) npx -= 1;
+    ctx.fillText(nm, X, ry);
+    ctx.font = SG(32 * ks, 700); ctx.textAlign = 'right';
     if (showPR) ctx.fillStyle = look.color === 'white' ? OFF : accent;
     ctx.fillText(tag, W - X, ry); ctx.fillStyle = fg; ctx.textAlign = 'left'; spaced(0);
-    if (extras.length) lines(extras, X, ry - 60 * ks, 'left');
+    if (extras.length) lines(extras, X, ry - 60 * ks, 'left', ry - 60 * ks - M * 0.6);
     return;
   }
   if (tpl === 'receipt') {
-    const px0 = 70, pw = W - px0 * 2, pad = 44 * ks, RH = 66 * ks;
+    const px0 = 70, pw = W - px0 * 2, pad = 44 * ks;
     const rows: [string, string][] = [];
     if (w.sport === 'crossfit' && w.sets && w.sets > 1) rows.push([w.format === '근력' ? 'SETS' : 'ROUNDS', String(w.sets)]);
-    for (const mv of w.moves.slice(0, 7)) {
+    for (const mv of w.moves) { // 동작은 전부 (2026-12-04)
       const unit = mv.kind === 'd' ? 'm' : mv.kind === 'c' ? 'cal' : '';
       const amt = /^\d+$/.test(mv.amount) ? mv.amount + unit : mv.amount;
       rows.push([moveName(mv).toUpperCase(), [mv.kg ? mv.kg + 'lb' : '', amt].filter(Boolean).join(' · ')]);
@@ -217,11 +231,30 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     if (o.level && level) rows.push(['LEVEL', level.replace(/^.*LV\./, 'LV.')]);
     if (o.streak && st > 1) rows.push(['STREAK', `${st}일`]);
     const npx = fit(ctx, nm, pw - pad * 2, 96 * k, 40);
-    const rpx = fit(ctx, res, pw - pad * 2 - (showPR ? 150 * ks : 0), 170 * k, 60);
+    let rpx = fit(ctx, res, pw - pad * 2 - (showPR ? 150 * ks : 0), 170 * k, 60);
     const foot = meta.prev || o.logo ? 56 * ks : 0;
-    const ph = pad + 34 * ks + 16 * ks + npx * 0.8 + 24 * ks + rows.length * RH + 30 * ks + rpx * 0.82 + foot + pad;
+    const inner = pw - pad * 2;
+    // 줄 글씨 크기: 패널이 화면 안에 다 들어갈 때까지 줄임. 이름이 길면 줄을 접음
+    const layout = (fpx: number) => {
+      ctx.font = SG(fpx, 500);
+      const rh = fpx * 2.2, line = fpx * 1.25;
+      const out = rows.map(([lab, val]) => {
+        const vw = Math.min(ctx.measureText(val).width, inner * 0.6);
+        const vals = wrapLine(ctx, val, inner * 0.6);
+        const labs = wrapLine(ctx, lab, inner - vw - 24 * ks);
+        const n = Math.max(labs.length, vals.length);
+        return { labs, vals, h: rh + (n - 1) * line };
+      });
+      return { fpx, line, rh, out, total: out.reduce((a, r) => a + r.h, 0) };
+    };
+    const fixed = () => pad + 34 * ks + 16 * ks + npx * 0.8 + 24 * ks + 30 * ks + rpx * 0.82 + foot + pad;
+    const maxPh = H - M * 0.6 - M * 0.8;
+    let lay = layout(30 * ks);
+    while (lay.fpx > 15 && fixed() + lay.total > maxPh) lay = layout(lay.fpx - 1);
+    if (fixed() + lay.total > maxPh) rpx = Math.max(50, rpx - (fixed() + lay.total - maxPh) / 0.82);
+    const ph = fixed() + lay.total;
     const py = Math.max(M * 0.6, H - M * 0.8 - ph);
-    if (!sticker || true) { ctx.fillStyle = panelFill; ctx.fillRect(px0, py, pw, ph); ctx.strokeStyle = fg; ctx.globalAlpha = 0.28; ctx.lineWidth = 2; ctx.strokeRect(px0 + 1, py + 1, pw - 2, ph - 2); ctx.globalAlpha = 1; ctx.fillStyle = fg; }
+    ctx.fillStyle = panelFill; ctx.fillRect(px0, py, pw, ph); ctx.strokeStyle = fg; ctx.globalAlpha = 0.28; ctx.lineWidth = 2; ctx.strokeRect(px0 + 1, py + 1, pw - 2, ph - 2); ctx.globalAlpha = 1; ctx.fillStyle = fg;
     const L = px0 + pad, R = px0 + pw - pad;
     let y = py + pad + 26 * ks;
     spaced(4 * ks); ctx.font = SG(26 * ks); ctx.globalAlpha = 0.75;
@@ -230,10 +263,13 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     ctx.font = fontFor(nm, npx); ctx.fillText(nm, L, y);
     y += 24 * ks;
     ctx.setLineDash([10, 9]); ctx.lineWidth = 2;
-    for (const [a, b] of rows) {
-      ctx.font = SG(30 * ks, 500); ctx.textAlign = 'left'; ctx.fillText(a.slice(0, 22), L, y + RH * 0.62);
-      ctx.textAlign = 'right'; ctx.fillText(b, R, y + RH * 0.62); ctx.textAlign = 'left';
-      y += RH; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.strokeStyle = fg; ctx.stroke(); ctx.globalAlpha = 1;
+    for (const r of lay.out) {
+      ctx.font = SG(lay.fpx, 500);
+      const b0 = y + lay.rh * 0.62;
+      r.labs.forEach((t, i) => { ctx.textAlign = 'left'; ctx.fillText(t, L, b0 + i * lay.line); });
+      r.vals.forEach((t, i) => { ctx.textAlign = 'right'; ctx.fillText(t, R, b0 + i * lay.line); });
+      ctx.textAlign = 'left';
+      y += r.h; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.strokeStyle = fg; ctx.stroke(); ctx.globalAlpha = 1;
     }
     ctx.setLineDash([]);
     y += 30 * ks + rpx * 0.82;
@@ -249,7 +285,10 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     return;
   }
   if (tpl === 'stamp') {
-    const cx = W / 2, R0 = Math.min(W / 2 - 70, 330 * k), cy = H - M - R0 - (extras.length ? 0 : 20 * kb);
+    const cx = W / 2;
+    let R0 = Math.min(W / 2 - 70, 330 * k);
+    if (extras.length) { const d = exShort(extras, maxW, H - M - 2 * R0 - 40 * ks - M * 0.6); if (d > 0) R0 = Math.max(R0 * 0.55, R0 - d / 2); }
+    const cy = H - M - R0 - (extras.length ? 0 : 20 * kb);
     ctx.strokeStyle = fg; ctx.lineWidth = 7 * ks; ctx.beginPath(); ctx.arc(cx, cy, R0, 0, Math.PI * 2); ctx.stroke();
     ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R0 - 84 * k, 0, Math.PI * 2); ctx.stroke();
     // 둘레 글씨
@@ -270,21 +309,24 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     spaced(4 * ks); ctx.font = SG(26 * ks, 700); ctx.globalAlpha = 0.85; ctx.fillText(fmtBits.join(' · '), cx, cy + rpx * 0.36 + 52 * ks); ctx.globalAlpha = 1; spaced(0);
     ctx.textAlign = 'left';
     if (showPR) pr(cx, cy - rpx * 0.5 - 20 * k, 'center');
-    if (extras.length) lines(extras, cx, cy - R0 - 40 * ks, 'center');
+    if (extras.length) lines(extras, cx, cy - R0 - 40 * ks, 'center', cy - R0 - 40 * ks - M * 0.6);
     return;
   }
   if (tpl === 'vertical') {
     const len = H - M - (M + 110 * kb);
     ctx.font = fontFor(res, 100); const w100 = ctx.measureText(res).width;
-    const px = Math.min(100 * len / w100, W * 0.5 / 0.8) * Math.min(1, look.ts);
+    // 와드 줄이 있으면 오른쪽에 자리를 남기도록 세로 숫자 굵기(폭)를 제한
+    const capMax = extras.length ? W * 0.3 : W * 0.5;
+    const px = Math.min(100 * len / w100, capMax / 0.8) * Math.min(1, look.ts);
     const cap = px * 0.8;
     ctx.save(); ctx.translate(X + cap - 6, H - M); ctx.rotate(-Math.PI / 2); ctx.font = fontFor(res, px); ctx.fillText(res, 0, 0); ctx.restore();
     const nx = X + cap + 40 * k;
-    const npx = fit(ctx, nm, H - M - (M + 110 * kb), 110 * k, 40);
+    const npx = fit(ctx, nm, H - M - (M + 110 * kb), extras.length ? 90 * k : 110 * k, 40);
     ctx.save(); ctx.translate(nx + npx * 0.75, H - M); ctx.rotate(-Math.PI / 2); ctx.font = fontFor(nm, npx); ctx.fillText(nm, 0, 0); ctx.restore();
-    ctx.fillStyle = accent; ctx.fillRect(nx + npx * 0.75 + 26 * k, H - M - 220 * kb, 8, 220 * kb); ctx.fillStyle = fg;
+    const barX = nx + npx * 0.75 + 26 * k;
+    ctx.fillStyle = accent; ctx.fillRect(barX, H - M - 220 * kb, 8, 220 * kb); ctx.fillStyle = fg;
     if (showPR) pr(W - X, M + 110 * kb, 'right');
-    if (extras.length) lines(extras, W - X, H - M, 'right');
+    if (extras.length) { const top = M + 110 * kb + (showPR ? 40 * k : 0) + 30 * ks; lines(extras, W - X, H - M, 'right', H - M - top, W - X - barX - 40); }
     return;
   }
   if (tpl === 'frame') {
@@ -296,11 +338,15 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     if (o.date) { ctx.textAlign = 'right'; ctx.fillText(dateTxt, W - tx, ty - 4); ctx.textAlign = 'left'; }
     ctx.save(); ctx.translate(W - inset - 24 * ks, H / 2); ctx.rotate(Math.PI / 2); ctx.textAlign = 'center'; ctx.globalAlpha = 0.8; ctx.fillText(fmtBits.join('  ·  '), 0, 0); ctx.restore(); spaced(0);
     const bx = tx, by = H - inset - 70 * kb, mw = W - tx * 2 - 40;
-    let y = extras.length ? lines(extras, bx, by, 'left') - LH - 24 * ks : by;
-    const rpx = fit(ctx, res, mw, 300 * k, 90);
+    let rpx = fit(ctx, res, mw, 300 * k, 90);
+    const npx0 = fit(ctx, nm, mw, 110 * k, 44);
+    const bigH = () => 30 * ks + rpx * 0.95 + npx0 + (showPR ? 90 * ks : 0);
+    const roomF = () => by - (ty + 50 * ks) - bigH();
+    if (extras.length) { const d = exShort(extras, mw, roomF()); if (d > 0) rpx = Math.max(rpx * 0.5, rpx - d / 0.95); }
+    let y = extras.length ? lines(extras, bx, by, 'left', roomF(), mw) - 30 * ks : by;
     ctx.font = fontFor(res, rpx); ctx.fillText(res, bx - 6, y);
     y -= rpx * 0.95;
-    const npx = fit(ctx, nm, mw, 110 * k, 44);
+    const npx = npx0;
     ctx.font = fontFor(nm, npx); ctx.fillText(nm, bx, y);
     if (showPR) { ctx.font = fontFor(nm, npx); const nw = ctx.measureText(nm).width; if (bx + nw + 150 * ks < W - tx) pr(bx + nw + 24 * ks, y, 'left'); else pr(bx, y - npx - 16 * ks, 'left'); }
     return;
@@ -335,9 +381,18 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
   if (tpl === 'center') {
     if (!sticker) { ctx.fillStyle = shade(0.3); ctx.fillRect(0, 0, W, H); ctx.fillStyle = fg; }
     const cx = W / 2;
-    const rpx = fit(ctx, res, maxW, 340 * k, 100);
+    let rpx = fit(ctx, res, maxW, 340 * k, 100);
     const npx = fit(ctx, nm, maxW, 110 * k, 48);
-    const ry = H * 0.5 + rpx * 0.38;
+    const topLim = (o.logo || o.date ? M + 50 * ks : M * 0.6);
+    // 가운데 묶음(PR·이름·선·기록) 높이: 기록 기준선 위로 얼마나 올라가는지
+    const above = () => rpx * 0.95 + 26 * k + 8 + 34 * k + npx + (showPR ? 100 * k : 0);
+    let ry = H * 0.5 + rpx * 0.38;
+    if (extras.length) {
+      const room = () => H - M - (ry + 50 * k);
+      let d = exShort(extras, maxW, room());
+      if (d > 0) { ry = Math.min(ry, Math.max(topLim + above(), ry - d)); d = exShort(extras, maxW, room()); } // 묶음을 위로 올림
+      if (d > 0) { const nr = Math.max(rpx * 0.5, rpx - d / 1.33); ry -= (rpx - nr) * 0.95; rpx = nr; }
+    }
     ctx.textAlign = 'center';
     ctx.font = fontFor(res, rpx); ctx.fillText(res, cx, ry);
     const lineY = ry - rpx * 0.95 - 26 * k;
@@ -345,7 +400,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     ctx.font = fontFor(nm, npx); ctx.fillText(nm, cx, lineY - 34 * k);
     ctx.textAlign = 'left';
     if (showPR) pr(cx, lineY - 34 * k - npx - 30 * k, 'center');
-    lines(extras, cx, sticker ? ry + 40 * k + LH * extras.length : H - M, 'center');
+    if (extras.length) { const b = exFit(extras, maxW, H - M - (ry + 50 * k)); exDraw(b, cx, sticker ? ry + 50 * k : H - M - b.h, 'center'); }
     return;
   }
   if (tpl === 'split') {
@@ -353,34 +408,52 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     let y = 260 * k + npx;
     ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
     y += 26 * k; ctx.fillStyle = accent; ctx.fillRect(X, y, 140, 8); ctx.fillStyle = fg;
-    if (extras.length) lines(extras, X, y + 40 * k + LH * extras.length, 'left');
-    const rpx = fit(ctx, res, maxW, 360 * k, 100);
+    let rpx = fit(ctx, res, maxW, 360 * k, 100);
+    const bTop = y + 48 * k;
+    const room = () => H - M - rpx * 0.95 - (showPR ? 110 * k : 40 * k) - bTop;
+    if (extras.length) {
+      const d = exShort(extras, maxW, room()); if (d > 0) rpx = Math.max(rpx * 0.45, rpx - d / 0.95);
+      exDraw(exFit(extras, maxW, room()), X, bTop, 'left');
+    }
     ctx.textAlign = 'right'; ctx.font = fontFor(res, rpx); ctx.fillText(res, W - X + 6, H - M); ctx.textAlign = 'left';
     if (showPR) pr(W - X, H - M - rpx * 0.95 - 20 * k, 'right');
     return;
   }
   if (tpl === 'band') {
-    const rpx = fit(ctx, res, maxW, 240 * k, 90);
+    let rpx = fit(ctx, res, maxW, 240 * k, 90);
     const npx = fit(ctx, nm, maxW, 90 * k, 44);
-    const bandH = 90 * k + npx + 24 * k + rpx * 0.95 + (extras.length ? 30 * k + extras.length * LH : 0) + 110 * k;
+    const topLim = (o.logo || o.date ? M + 50 * ks : M * 0.6) + (showPR ? 100 * k : 0);
+    const fixedH = () => 90 * k + npx + 24 * k + rpx * 0.95 + 110 * k + (extras.length ? 40 * k : 0);
+    let b: Block | null = null;
+    if (extras.length) {
+      const d = exShort(extras, maxW, H - topLim - fixedH()); if (d > 0) rpx = Math.max(rpx * 0.5, rpx - d / 0.95);
+      b = exFit(extras, maxW, H - topLim - fixedH());
+    }
+    const bandH = fixedH() + (b ? b.h : 0);
     const top = H - bandH;
     ctx.fillStyle = accent; ctx.fillRect(0, top, W, bandH); ctx.fillStyle = onAccent;
     let y = top + 90 * k + npx * 0.8;
     ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
     y += 24 * k + rpx * 0.95;
     ctx.font = fontFor(res, rpx); ctx.fillText(res, X - 4, y);
-    if (extras.length) { const keepFg = fg; ctx.fillStyle = onAccent; ctx.font = `400 ${Math.round(38 * ks)}px "Noto Sans KR"`; ctx.globalAlpha = 0.85; let ly = y + 30 * k; for (const e of extras) { ly += LH; ctx.fillText(e, X, ly); } ctx.globalAlpha = 1; ctx.fillStyle = keepFg; }
+    if (b) { ctx.fillStyle = onAccent; exDraw(b, X, y + 40 * k, 'left'); ctx.fillStyle = fg; }
     if (showPR) pr(X, top - 30 * k, 'left', fg, look.color === 'black' ? OFF : accent);
     return;
   }
 
   // bottom (기본)
-  let y = lines(extras, X, H - M, 'left') - LH;
-  if (extras.length) y -= 30 * k; else y = H - M;
-  const rpx = fit(ctx, res, maxW, 320 * k, 100);
+  let rpx = fit(ctx, res, maxW, 320 * k, 100);
+  let npx = fit(ctx, nm, maxW, 130 * k, 52);
+  const topLim = o.logo || o.date ? M + 50 * ks : M * 0.6;
+  const room = () => H - M - topLim - (40 * k + rpx * 0.95 + npx + 20 * k + (showPR ? 80 * k : 0));
+  if (extras.length) {
+    let d = exShort(extras, maxW, room());
+    if (d > 0) { rpx = Math.max(rpx * 0.5, rpx - d / 0.95); d = exShort(extras, maxW, room()); }
+    if (d > 0) npx = Math.max(npx * 0.6, npx - d);
+  }
+  let y = extras.length ? lines(extras, X, H - M, 'left', room()) - 40 * k : H - M;
   ctx.font = fontFor(res, rpx); ctx.fillText(res, X - 6, y);
   y -= rpx * 0.95;
-  const npx = fit(ctx, nm, maxW, 130 * k, 52);
   ctx.font = fontFor(nm, npx); ctx.fillText(nm, X, y);
   y -= npx + 20 * k;
   if (showPR) pr(X, y, 'left');
@@ -485,7 +558,7 @@ export function Share({ id }: { id: number }) {
   const setMode = (m: Mode) => { setModeState(m); keep(KEY.mode, m); };
   const [preset, setPresetState] = useState<number>(() => { const n = Number(stored(KEY.preset, Array.from({ length: PRESET_COUNT }, (_, i) => String(i)), '0')); return n; });
   const setPreset = (n: number) => { setPresetState(n); keep(KEY.preset, String(n)); };
-  const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, level: false, moves: false, muscles: false, streak: false, date: false, logo: true });
+  const [o, setO] = useState<Record<Opt, boolean>>({ pr: true, level: false, moves: true, muscles: false, streak: false, date: false, logo: true });
   const [tpl, setTplState] = useState<Tpl>(() => stored(KEY.tpl, TPLS.map((t) => t.k), 'bottom'));
   const [ratio, setRatioState] = useState<Ratio>(() => stored(KEY.ratio, RATIOS.map((r) => r.k), '9:16'));
   const [color, setColorState] = useState<Color>(() => stored(KEY.color, COLORS.map((c) => c.k), 'white'));
@@ -767,7 +840,7 @@ export function Share({ id }: { id: number }) {
         </div>
       </div>}
       {!overlay && <section className="col" style={{ gap: 8 }}>
-        <span className="small muted">기본은 WOD와 기록만. 더 넣고 싶은 것만 골라요.</span>
+        <span className="small muted">기본은 WOD 내용과 기록. 더 넣거나 뺄 것만 골라요.</span>
         <div className="chips">{OPTS.filter((x) => x.k !== 'pr' || w.pr).map((x) => <button key={x.k} type="button" className="chip" aria-pressed={o[x.k]} onClick={() => setO({ ...o, [x.k]: !o[x.k] })}>{x.label}</button>)}</div>
       </section>}
       {sticker ? (
