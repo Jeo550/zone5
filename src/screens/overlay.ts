@@ -2,6 +2,7 @@
 // 레이아웃 프리셋 10개로 숫자 위치만 바꾼다. Z5 로고는 어떤 레이아웃에서도 항상 들어감 (2026-12-01 Jay).
 import type { Workout } from '../lib/db';
 import { displayResult, moveName, wodName } from '../lib/util';
+import { drawBlock, fitBlock, minHeight, wodLines } from '../lib/wodblock';
 
 const W = 1080;
 const OFF = '#E6E4E0';
@@ -71,7 +72,8 @@ type Size = 'n' | 'big' | 'mini';
 type Align = 'left' | 'right' | 'center';
 
 export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElement | null, look: OverlayLook, preset: number) {
-  const stats = statsOf(w);
+  const allStats = statsOf(w);
+  let stats = allStats;
   const name = wodName(w).toUpperCase();
   const tag0 = w.sport === 'crossfit' ? (w.format === '근력' ? (w.rm ? `${w.rm}RM` : '') : w.rx ? 'RX' : 'SCALED') : '';
   const tag = tag0 && !name.includes(tag0) ? tag0 : '';
@@ -144,7 +146,7 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
   // WOD 이름 + RX 표시, 기록 갱신이면 NEW BEST
   const NP = 5 * U * k, BADGE = 6 * U * Math.max(0.85, k);
   const headH = () => (best ? BADGE + 2 * U : 0) + NP * 0.8;
-  const drawHead = (x: number, y: number, align: Align) => {
+  const drawHead = (x: number, y: number, align: Align, maxW = W - 2 * P) => {
     let cy = y;
     ctx.textAlign = 'left';
     if (best) {
@@ -155,8 +157,10 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
       ctx.fillStyle = OFF; ctx.fillText('NEW BEST', bx + 2 * U, cy + BADGE * 0.72); spacing(0); shadow(true);
       cy += BADGE + 2 * U;
     }
-    ctx.font = big(NP, name);
-    let nm = name; while (nm.length > 4 && ctx.measureText(nm).width > W - 2 * P - 16 * U) nm = nm.slice(0, -1);
+    // 긴 이름은 먼저 글씨를 줄이고, 그래도 넘치면 그때 줄임표
+    let np = NP; ctx.font = big(np, name);
+    while (np > 2.6 * U && ctx.measureText(name).width > maxW - 16 * U) { np -= 0.2 * U; ctx.font = big(np, name); }
+    let nm = name; while (nm.length > 4 && ctx.measureText(nm).width > maxW - 16 * U) nm = nm.slice(0, -1);
     if (nm !== name) nm = nm.trimEnd() + '…';
     const nw = ctx.measureText(nm).width;
     ctx.font = `800 ${Math.round(3 * U * k)}px Archivo`; spacing(0.2 * U);
@@ -164,7 +168,7 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
     const total = nw + (tag ? 2 * U + tw : 0);
     const left = align === 'left' ? x : align === 'right' ? x - total : x - total / 2;
     const base = cy + NP * 0.8;
-    ctx.fillStyle = OFF; spacing(0); ctx.font = big(NP, nm); ctx.fillText(nm, left, base);
+    ctx.fillStyle = OFF; spacing(0); ctx.font = big(np, nm); ctx.fillText(nm, left, base);
     if (tag) {
       const tx = left + nw + 2 * U, th = 4.6 * U * k;
       ctx.lineWidth = Math.max(3, 0.35 * U); ctx.strokeStyle = OFF; shadow(false);
@@ -197,9 +201,35 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
   };
   const L = P, R = W - P, T = P, B = H - P;
 
+  // 와드 내용 (동작 전부): 남는 칸에 다 들어가게 접고 줄임. 2026-12-04 Jay: 와드가 제일 중요
+  const lines = wodLines(w);
+  const WF = (px: number) => `700 ${Math.round(px)}px Archivo, "Noto Sans KR"`;
+  const W0 = 3.5 * U * Math.max(0.8, k), WMIN = 2.4 * U, WG = 4 * U;
+  const wodFit = (maxW: number, room: number) => fitBlock(ctx, lines, WF, maxW, Math.max(0, room), W0, WMIN, 1.4);
+  const wodShort = (maxW: number, room: number) => Math.max(0, minHeight(ctx, lines, WF, maxW, WMIN, 1.4) - room);
+  /** 칸(top~bottom)에 와드를 그림. anchor가 'bottom'이면 아래에 붙임 */
+  const wod = (x: number, top: number, bottom: number, align: Align, maxW = W - 2 * P, anchor: 'top' | 'bottom' = 'bottom') => {
+    if (!lines.length) return;
+    const b = wodFit(maxW, bottom - top);
+    shadow(true); ctx.fillStyle = OFF; ctx.globalAlpha = 0.95;
+    drawBlock(ctx, b, x, anchor === 'top' ? top : bottom - b.h, align);
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  };
+  const logoBottom = T + LG * 0.74 + 4 * U;
+  const minis: Size[] = ['mini', 'mini', 'mini'];
+  // 와드가 길어 칸이 모자라면 숫자를 작은 크기로
+  // 그래도 모자라면 뒤쪽 숫자(무게·횟수)를 빼서 와드 자리를 만듦 (기록 숫자는 항상 남김)
+  const pick = (sizes: Size[], room: (sz: Size[]) => number, maxW = W - 2 * P): Size[] => {
+    if (!lines.length || wodShort(maxW, room(sizes)) <= 0) return sizes;
+    for (const n of [3, 2, 1]) { stats = allStats.slice(0, n); if (wodShort(maxW, room(minis)) <= 0) return minis; }
+    return minis;
+  };
+
   switch (preset) {
     case 1: { // 좌상단 쌓기, 아래 가운데 로고
-      column(L, T, 'left');
+      const sz = pick(['n', 'n', 'n'], (z) => B - LG - 3 * U - (T + colH(z) + WG));
+      column(L, T, 'left', sz);
+      wod(L, T + colH(sz) + WG, B - LG - 3 * U, 'left', W - 2 * P, 'top');
       logo(W / 2, B - LG * 0.74, 'center');
       break;
     }
@@ -211,17 +241,21 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
       const hy = y - 5 * U - headH();
       drawHead(L, hy, 'left');
       logo(R, hy + headH() - LG * 0.74, 'right');
+      wod(L, T, hy - WG, 'left');
       break;
     }
     case 3: { // 위 양쪽 + 아래 하나, 세로 로고
       drawStat(stats[0], 'mini', L, T, 'left', W / 2 - P);
       drawStat(stats[2], 'mini', R, T, 'right', W / 2 - P);
+      const topH = Math.max(statH(stats[0], 'mini', W / 2 - P), statH(stats[2], 'mini', W / 2 - P));
       const h1 = statH(stats[1], 'mini');
       drawStat(stats[1], 'mini', L, B - h1, 'left');
-      drawHead(L, B - h1 - 4 * U - headH(), 'left');
+      const hy = B - h1 - 4 * U - headH();
+      drawHead(L, hy, 'left');
       ctx.font = `italic 900 ${Math.round(8 * U)}px Archivo`;
       const lw = ctx.measureText('Z5').width;
       logo(R, B - lw, 'left', true, 8 * U);
+      wod(L, T + topH + WG, hy - WG, 'left', W - 2 * P - 12 * U);
       break;
     }
     case 4: { // 큰 숫자 하나 + 작은 둘, 좌상단 로고
@@ -231,32 +265,46 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
       const y2 = B - rowH;
       drawStat(stats[1], 'mini', L, y2, 'left', cw);
       drawStat(stats[2], 'mini', L + cw + 8 * U, y2, 'left', cw);
-      const y1 = y2 - 4 * U - statH(stats[0], 'big');
-      drawStat(stats[0], 'big', L, y1, 'left');
-      drawHead(L, y1 - 3 * U - headH(), 'left');
+      const s0: Size = lines.length && wodShort(W - 2 * P, y2 - 4 * U - statH(stats[0], 'big') - 3 * U - headH() - WG - logoBottom) > 0 ? 'n' : 'big';
+      const y1 = y2 - 4 * U - statH(stats[0], s0);
+      drawStat(stats[0], s0, L, y1, 'left');
+      const hy = y1 - 3 * U - headH();
+      drawHead(L, hy, 'left');
+      wod(L, logoBottom, hy - WG, 'left');
       break;
     }
     case 5: { // 우상단 쌓기, 좌하단 로고
-      column(R, T, 'right');
+      const sz = pick(['n', 'n', 'n'], (z) => B - LG - 3 * U - (T + colH(z) + WG));
+      column(R, T, 'right', sz);
+      wod(R, T + colH(sz) + WG, B - LG - 3 * U, 'right', W - 2 * P, 'top');
       logo(L, B - LG * 0.74);
       break;
     }
-    case 6: { // 가운데
-      column(W / 2, (H - colH(['n', 'n', 'n'])) / 2, 'center');
+    case 6: { // 가운데 (숫자 묶음 + 와드를 한 덩어리로 가운데)
+      const avail = B - LG - 3 * U - T;
+      const sz = pick(['n', 'n', 'n'], (z) => avail - colH(z) - WG);
+      const b = lines.length ? wodFit(W - 2 * P, avail - colH(sz) - WG) : null;
+      const total = colH(sz) + (b ? WG + b.h : 0);
+      const y0 = Math.max(T, T + (avail - total) / 2);
+      column(W / 2, y0, 'center', sz);
+      if (b) wod(W / 2, y0 + colH(sz) + WG, y0 + colH(sz) + WG + b.h, 'center', W - 2 * P, 'top');
       logo(W / 2, B - LG * 0.74, 'center');
       break;
     }
     case 7: { // 아래 가운데 큰 숫자 하나
       logo(L, T);
-      const h = statH(stats[0], 'big');
-      drawStat(stats[0], 'big', W / 2, B - h, 'center');
-      drawHead(W / 2, B - h - 3 * U - headH(), 'center');
+      const s0: Size = lines.length && wodShort(W - 2 * P, B - statH(stats[0], 'big') - 3 * U - headH() - WG - logoBottom) > 0 ? 'n' : 'big';
+      const h = statH(stats[0], s0);
+      drawStat(stats[0], s0, W / 2, B - h, 'center');
+      const hy = B - h - 3 * U - headH();
+      drawHead(W / 2, hy, 'center');
+      wod(W / 2, logoBottom, hy - WG, 'center');
       break;
     }
     case 8: { // 왼쪽 세로 큰 숫자
       logo(R, T, 'right');
       const s = stats[0];
-      const vp = Math.min(21 * U * k, (H - 2 * P) / Math.max(2, s.v.length * 0.62 + (s.u ? 1.2 : 0)));
+      const vp = Math.min(21 * U * k * (lines.length ? 0.8 : 1), (H - 2 * P) / Math.max(2, s.v.length * 0.62 + (s.u ? 1.2 : 0)));
       ctx.save(); ctx.translate(L + vp * 0.74, B); ctx.rotate(-Math.PI / 2);
       ctx.font = big(vp, s.v); ctx.fillStyle = OFF; ctx.textAlign = 'left'; ctx.fillText(s.v, 0, 0);
       if (s.u) { const vw = ctx.measureText(s.v).width; ctx.font = big(4.4 * U * k, s.u); ctx.fillText(s.u, vw + U, 0); }
@@ -265,7 +313,9 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
       const h2 = statH(stats[2], 'mini', cw), h1 = statH(stats[1], 'mini', cw);
       drawStat(stats[2], 'mini', rx, B - h2, 'right', cw);
       drawStat(stats[1], 'mini', rx, B - h2 - GS - h1, 'right', cw);
-      drawHead(rx, B - h2 - GS - h1 - GS - headH(), 'right');
+      const hy = B - h2 - GS - h1 - GS - headH();
+      drawHead(rx, hy, 'right', cw);
+      wod(rx, logoBottom, hy - WG, 'right', cw);
       break;
     }
     case 9: { // 아래 버건디 띠
@@ -275,18 +325,22 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
       const bandH = 5 * U + NP * 0.8 + 4 * U + rowH + 5 * U;
       shadow(false); ctx.fillStyle = BURGUNDY; ctx.fillRect(0, H - bandH, W, bandH);
       const y = H - bandH + 5 * U;
-      ctx.font = big(NP, name); ctx.fillStyle = OFF; ctx.textAlign = 'left';
+      let np9 = NP; ctx.font = big(np9, name); ctx.fillStyle = OFF; ctx.textAlign = 'left';
+      while (np9 > 2.6 * U && ctx.measureText(name).width > W - 2 * P - 30 * U) { np9 -= 0.2 * U; ctx.font = big(np9, name); }
       let nm = name; while (nm.length > 4 && ctx.measureText(nm).width > W - 2 * P - 30 * U) nm = nm.slice(0, -1);
       ctx.fillText(nm === name ? nm : nm.trimEnd() + '…', L, y + NP * 0.8);
       const right = [tag, best ? 'NEW BEST' : ''].filter(Boolean).join('  ·  ');
       if (right) { ctx.font = `italic 900 ${Math.round(3.6 * U * k)}px Archivo`; ctx.textAlign = 'right'; ctx.fillText(right, R, y + NP * 0.8); ctx.textAlign = 'left'; }
       const ry = y + NP * 0.8 + 4 * U;
       stats.forEach((s, i) => drawStat(s, 'mini', i === 0 ? L : i === 1 ? W / 2 : R, ry, i === 0 ? 'left' : i === 1 ? 'center' : 'right', cw));
+      wod(L, logoBottom, H - bandH - WG, 'left');
       break;
     }
     default: { // 0: 좌하단 쌓기, 좌상단 로고
       logo(L, T);
-      column(L, B - colH(['n', 'n', 'n']), 'left');
+      const sz = pick(['n', 'n', 'n'], (z) => B - colH(z) - WG - logoBottom);
+      column(L, B - colH(sz), 'left', sz);
+      wod(L, logoBottom, B - colH(sz) - WG, 'left');
     }
   }
   shadow(false);
