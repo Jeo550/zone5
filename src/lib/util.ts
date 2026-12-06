@@ -174,7 +174,13 @@ export function moveName(mv: { key?: string; name: string }): string { return (m
 // 화면 표시용 형식 이름 (저장 값 '근력'은 그대로 두고 보여 줄 때만 영어로)
 export const fmtLabel = (f: string) => (f === '근력' ? 'Strength' : f);
 
-export function wodName(w: { name: string; format?: string; moves?: { key: string }[] }): string {
+export function wodName(w: { name: string; format?: string; moves?: { key: string; name?: string }[] }): string {
+  // 이름 없이 저장된 와드(이름 = 형식)는 동작 이름으로 보여 줌: "For Time / CrossFit · For Time" 중복 방지
+  const unnamed = !w.name.trim() || (!!w.format && w.name.trim().toLowerCase() === w.format.toLowerCase());
+  if (unnamed && w.moves?.length) {
+    const ns = w.moves.map((m) => findMove(m.key)?.en || m.name || '').filter(Boolean);
+    if (ns.length) return ns.slice(0, 2).join(' + ') + (ns.length > 2 ? ` +${ns.length - 2}` : '');
+  }
   let n = w.name || (w.format ? fmtLabel(w.format) : '');
   for (const m of w.moves || []) { const d = findMove(m.key); if (d && d.ko && n.includes(d.ko)) n = n.replace(d.ko, d.en); }
   return n;
