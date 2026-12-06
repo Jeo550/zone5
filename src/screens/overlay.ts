@@ -71,8 +71,10 @@ function place(src: { width: number; height: number }, H: number, zoom: number, 
 type Size = 'n' | 'big' | 'mini';
 type Align = 'left' | 'right' | 'center';
 
-export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElement | null, look: OverlayLook, preset: number) {
-  const allStats = statsOf(w);
+export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElement | null, look: OverlayLook, preset: number, hr?: Stat[]) {
+  const base = statsOf(w);
+  // 워치 심박을 고르면 기록 다음 칸들을 심박으로 바꿈 (최대 3칸)
+  const allStats = hr?.length ? [base[0], ...hr].slice(0, 3) : base;
   let stats = allStats;
   const name = wodName(w).toUpperCase();
   const tag0 = w.sport === 'crossfit' ? (w.format === '근력' ? (w.rm ? `${w.rm}RM` : '') : w.rx ? 'RX' : 'SCALED') : '';

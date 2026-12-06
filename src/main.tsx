@@ -16,6 +16,10 @@ import '@fontsource/noto-sans-kr/900.css';
 import './styles.css';
 import './Install';
 import { App } from './App';
+import { Capacitor } from '@capacitor/core';
+
+// 웹(PWA)에서만 서비스워커를 켠다. 플레이 스토어 앱(Capacitor)은 파일을 앱 안에 들고 있어서 필요 없다.
+if (!Capacitor.isNativePlatform()) import('virtual:pwa-register').then((m) => m.registerSW({ immediate: true })).catch(() => { /* ignore */ });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

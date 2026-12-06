@@ -8,6 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       useCredentials: true,
       includeAssets: ['icon.svg'],
       manifest: {

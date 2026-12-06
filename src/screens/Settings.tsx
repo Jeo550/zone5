@@ -9,6 +9,7 @@ import { SPORTS, TITLES, earnedTitles, missionsFor, periodKey, titleById } from 
 import { useMemo } from 'react';
 import { Avatar, makeAvatar } from '../Avatar';
 import { validYear } from './Profile';
+import { healthConnected, healthSupported } from '../lib/health';
 import { driveBackup, driveRestore, getToken, googleReady, lastGoogleBackup, linkProfile, maskEmail, signOutGoogle } from '../lib/google';
 
 export const BACKUP_KEY = 'zone5-last-backup';
@@ -152,6 +153,11 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
       )}
 
       <AthleteCard />
+
+      <a href="#/connect" className="card between" style={{ textDecoration: 'none' }}>
+        <span className="col" style={{ gap: 2 }}><span style={{ fontWeight: 600 }}>Watch · Health Connect</span><span className="small muted">{healthSupported() ? (healthConnected() ? '연결됨 · 와드 기록에 심박이 붙어요' : '삼성 헬스·가민 심박·칼로리 연결') : '플레이 스토어 앱에서 연결할 수 있어요'}</span></span>
+        <span className="muted">›</span>
+      </a>
 
       {googleReady() && (
         <section className="col" style={{ gap: 8 }}>
