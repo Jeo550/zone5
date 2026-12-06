@@ -120,7 +120,7 @@ export function Hyrox() {
 
       <section className="col" style={{ gap: 0 }}>
         <h2 className="h2" style={{ marginBottom: 4 }}>최근 하이록스</h2>
-        {hx.length ? hx.slice(0, 5).map((w) => <WorkoutRow key={w.id} w={w} onClick={() => go('history?d=' + w.date)} />) : <div className="empty">아직 하이록스 기록이 없어요.</div>}
+        {hx.length ? hx.slice(0, 5).map((w) => <WorkoutRow key={w.id} w={w} onClick={() => go('workout?id=' + w.id)} />) : <div className="empty">아직 하이록스 기록이 없어요.</div>}
       </section>
     </main>
   );

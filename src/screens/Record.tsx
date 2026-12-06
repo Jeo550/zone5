@@ -12,10 +12,13 @@ import type { ParsedWod } from '../lib/wodparse';
 import { moveName } from '../lib/util';
 import { CARDIO, MODALITIES, mmss } from '../lib/cardio';
 import { findMove } from '../lib/movements';
+import { addPhotos, MAX_PHOTOS } from '../lib/photos';
 import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel } from '../lib/util';
 
 const FORMATS = ['For Time', 'AMRAP', 'EMOM', 'Tabata', '근력', CARDIO];
 const DRAFT_KEY = 'zone5-record-draft';
+// 타이머로 갔다 올 때 사진은 sessionStorage에 넣기엔 커서 메모리에 잠깐 둠
+let draftPhotos: string[] = [];
 const TAGS = ['컨디션 좋음', '컨디션 별로', '페이스 조절 성공', '초반 오버페이스', '그립 털림', '호흡 힘듦', '스케일함', '무릎·허리 불편'];
 
 export function Record({ editId, date, sport: sportParam, again, resume, bench, plan, pre }: { editId?: number; date?: string; sport?: string; again?: number; resume?: boolean; bench?: string; plan?: number; pre?: boolean }) {
@@ -50,6 +53,10 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   const [bad, setBad] = useState('');
   const [next, setNext] = useState('');
   const [day, setDay] = useState(date || today());
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const camRef = useRef<HTMLInputElement>(null);
+  const galRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
   // CARDIO: 종목, 기준(거리·칼로리·시간), 한 세트 양, 시간 기준일 때 단위, 세트별 기록
@@ -78,6 +85,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
             setSport(d.sport); setFormat(d.format); setSets(d.sets); setName(d.name); setMoves(d.moves); setRx(d.rx); setCapMin(d.capMin); setEvery(d.every);
             setTeam(d.team); setRm(d.rm); setTags(d.tags); setGood(d.good); setBad(d.bad); setNext(d.next); setDay(d.day); setResult(d.result); setDuration(d.duration);
             if (d.planId) setPlanId(d.planId);
+            setPhotos(draftPhotos);
           }
         }
         const t = JSON.parse(sessionStorage.getItem(TIMER_RESULT_KEY) || 'null');
@@ -101,6 +109,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       if (editId) {
         setResult(w.result); setCapped(!!w.capped);
         setDuration(w.durationMin ? String(w.durationMin) : ''); setTags(w.tags); setGood(w.good); setBad(w.bad); setNext(w.next); setDay(w.date);
+        setPhotos(w.photos || []);
       }
       setLoaded(true);
     });
@@ -198,6 +207,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       every: format === 'EMOM' ? Number(every) || 1 : undefined,
       rounds: format === 'EMOM' ? sets : format === 'Tabata' ? (sets > 1 ? sets : 8) : undefined
     };
+    draftPhotos = photos;
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(snap)); sessionStorage.setItem(TIMER_SETUP_KEY, JSON.stringify(setup)); } catch { /* ignore */ }
     go('timer');
   };
@@ -237,6 +247,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       every: format === 'EMOM' && Number(every) > 1 ? Number(every) : undefined,
       team: team > 1 ? team : undefined, rm: format === '근력' && rm ? rm : undefined,
       durationMin: Number(duration) || undefined, rx, moves: isCardio ? cardioMoves : moves, ...(isCardio ? { splits: splitSecs.length && splitSecs.every((x) => x > 0) ? splitSecs.map((sec, i) => ({ label: `Set ${i + 1}`, sec })) : undefined } : {}), tags, good: good.trim(), bad: bad.trim(), next: next.trim(), pr,
+      photos: photos.length ? photos : undefined,
       createdAt: Date.now()
     };
     const bests = newBests(all, { ...w, id: editId || undefined }), again = retests(all, { ...w, id: editId || undefined });
@@ -245,13 +256,14 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     if (editId) { const { createdAt: _c, ...rest } = w; void _c; await db.workouts.update(editId, rest); id = editId; }
     else id = (await db.workouts.add(w)) as number;
     if (planId && !editId) await db.plans.delete(planId);
+    draftPhotos = [];
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     try { // 저장 전후 능력 비교 → 공유 화면에서 보여 줌
       const up = { ...abilityDelta(analyze(all, profile.gender), analyze([...all.filter((x) => x.id !== id), { ...w, id }], profile.gender), id), bests, retest: again };
       if (up.rows.length || bests.length || again.length) sessionStorage.setItem(ABILITY_UP_KEY, JSON.stringify(up)); else sessionStorage.removeItem(ABILITY_UP_KEY);
     } catch { /* ignore */ }
     toast(pr ? '새 PR이에요! 🔥' : '저장했어요');
-    go('share?id=' + id);
+    go('workout?id=' + id + '&saved=1'); // 저장하면 기록 요약 → 거기서 Share
   };
 
   const moveCard = pending ? (
@@ -437,6 +449,33 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       </section>
       )}
 
+      <section className="col" style={{ gap: 10 }}>
+        <div className="between"><h2 className="h2">Photos</h2><span className="small muted num">{photos.length} / {MAX_PHOTOS}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+          {photos.map((p, i) => (
+            <div key={i} style={{ position: 'relative', aspectRatio: '4 / 5', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line2)' }}>
+              <button type="button" onClick={() => i > 0 && setPhotos([p, ...photos.filter((_, j) => j !== i)])} aria-label={i ? `${i + 1}번째 사진을 대표 사진으로` : '대표 사진'} style={{ position: 'absolute', inset: 0, padding: 0, border: 'none', background: 'none' }}>
+                <img src={p} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </button>
+              {i === 0 && <span className="eyebrow" style={{ position: 'absolute', left: 6, bottom: 6, background: 'rgba(0,0,0,0.7)', color: 'var(--text)', borderRadius: 999, padding: '3px 8px', fontSize: 9 }}>Cover</span>}
+              <button type="button" aria-label={`${i + 1}번째 사진 빼기`} onClick={() => setPhotos(photos.filter((_, j) => j !== i))} style={{ position: 'absolute', top: 6, right: 6, width: 28, height: 28, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,0.7)', color: 'var(--text)', fontSize: 12, padding: 0 }}>✕</button>
+            </div>
+          ))}
+          {photos.length < MAX_PHOTOS && (
+            <div style={{ aspectRatio: '4 / 5', borderRadius: 14, border: '1px dashed var(--line3)', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', gap: 6, padding: 8 }}>
+              <span className="eyebrow" style={{ textAlign: 'center', color: 'var(--text2)' }}>{photoBusy ? 'Loading' : 'Add Photo'}</span>
+              <button type="button" className="chip" disabled={photoBusy} onClick={() => camRef.current?.click()} style={{ minHeight: 34, padding: 0 }}>카메라</button>
+              <button type="button" className="chip" disabled={photoBusy} onClick={() => galRef.current?.click()} style={{ minHeight: 34, padding: 0 }}>갤러리</button>
+            </div>
+          )}
+        </div>
+        <span className="small muted">첫 사진이 대표 사진이에요. 다른 사진을 누르면 대표가 돼요. 휴대폰 안에만 저장돼요.</span>
+        {[camRef, galRef].map((r, k) => (
+          <input key={k} ref={r} type="file" accept="image/*" multiple={k === 1} capture={k === 0 ? 'environment' : undefined} hidden
+            onChange={async (e) => { const fs = e.target.files; if (!fs?.length) return; setPhotoBusy(true); try { setPhotos(await addPhotos(photos, fs)); } finally { setPhotoBusy(false); e.target.value = ''; } }} />
+        ))}
+      </section>
+
       <section className="col" style={{ gap: 8 }}>
         <h2 className="h2">Feedback</h2>
         <div className="chips">{TAGS.map((t) => <button key={t} type="button" className="chip" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>{t}</button>)}</div>
@@ -445,7 +484,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         <label className="label">다음엔<textarea value={next} onChange={(e) => setNext(e.target.value)} placeholder="같은 WOD를 다시 하면 여기 적은 게 먼저 보여요" /></label>
       </section>
 
-      <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} disabled={saving} onClick={save}>Save and Share</button>
+      <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} disabled={saving} onClick={save}>Save Workout</button>
       {!editId && <button type="button" className="btn btn-ghost" disabled={saving} onClick={savePlan}>{planId ? '와드만 고쳐 두고 기록은 나중에' : '와드만 저장하고 기록은 나중에'}</button>}
       </>}
       {pre && <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} disabled={saving} onClick={savePlan}>{planId ? '와드 고치기' : '와드 넣어 두기'}</button>}

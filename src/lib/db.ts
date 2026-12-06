@@ -52,6 +52,7 @@ export interface Workout {
   next: string;
   pr: boolean;
   best?: { name: string; lb: number }[]; // 이 기록에서 최고 무게를 갱신한 동작
+  photos?: string[]; // 오늘의 사진 (JPEG data URL, 최대 3장, 첫 장이 대표 사진)
   health?: HealthData; // 워치 심박·칼로리 (헬스 커넥트)
   healthOff?: boolean; // 사용자가 워치 기록을 뗌 → 자동으로 다시 붙이지 않음
   createdAt: number;
