@@ -15,7 +15,9 @@ export default defineConfig({
         short_name: 'ZONE5',
         id: './',
         lang: 'ko',
-        description: '크로스핏 · 하이록스 기록',
+        description: 'WOD 기록 · 1RM · 성장 그래프',
+        categories: ['health', 'fitness', 'sports'],
+        orientation: 'portrait',
         theme_color: '#000000',
         background_color: '#000000',
         display: 'standalone',
@@ -27,6 +29,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        navigateFallbackDenylist: [/^\/privacy\.html/, /^\/\.well-known\//],
         globPatterns: ['**/*.{js,css,html,png,svg}', '**/*-latin-*.woff2'],
         runtimeCaching: [{ urlPattern: /\.woff2?$/, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 400 } } }]
       }
