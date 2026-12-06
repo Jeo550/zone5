@@ -194,7 +194,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
         <button type="button" className="toggle-row" onClick={onNewProfile}><span>+ 새 프로필 만들기</span><span className="small muted">›</span></button>
         <button type="button" className="toggle-row" style={{ color: 'var(--accent-text)' }} onClick={deleteProfile}><span>이 프로필 지우기</span><span /></button>
       </section>
-      <p className="small muted" style={{ textAlign: 'center', margin: 0 }}>ZONE5 · 서버 없이 이 폰에만 저장돼요</p>
+      <p className="small muted" style={{ textAlign: 'center', margin: 0 }}>ZONE5 · 서버 없이 이 폰에만 저장돼요 · <a href="./privacy.html" target="_blank" rel="noopener" style={{ color: 'inherit' }}>Privacy</a></p>
     </main>
   );
 }
