@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
-import { wodName, setsLabel, displayResult, labelDate, parseYmd, today, ymd } from '../lib/util';
+import { wodName, setsLabel, displayResult, labelDate, parseYmd, today, ymd, fmtLabel } from '../lib/util';
 
 export function History({ initial }: { initial?: string }) {
   const { profile } = useSession();
@@ -50,7 +50,7 @@ export function History({ initial }: { initial?: string }) {
               </span>
             ) : null}
             <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-              <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · Rx' : ' · 스케일'}{w.team && w.team > 1 ? ' · 2인 팀' : ''}{w.capMin && w.format === 'For Time' ? ` · 캡 ${w.capMin}분` : ''}{w.durationMin ? ` · ${w.durationMin}분` : ''}</span>
+              <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {fmtLabel(w.format)}{setsLabel(w)}{w.rx ? ' · Rx' : ' · Scaled'}{w.team && w.team > 1 ? ' · Team of 2' : ''}{w.capMin && w.format === 'For Time' ? ` · Cap ${w.capMin} min` : ''}{w.durationMin ? ` · ${w.durationMin} min` : ''}</span>
               <span style={{ fontWeight: 600, fontSize: 18, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{wodName(w)}</span>
               {w.best?.length ? <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span className="display" style={{ letterSpacing: 1 }}>NEW BEST</span> · {w.best.map((b) => `${b.name} ${b.lb}lb`).join(', ')}</span> : null}
             </span>

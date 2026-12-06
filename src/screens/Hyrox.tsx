@@ -84,7 +84,7 @@ export function Hyrox() {
       {FEATURES.levels && <LevelCard s={lv.sports.find((x) => x.id === 'hyrox')!} />}
       {FEATURES.missions && <MissionList p="week" ws={all} sport="hyrox" />}
       <div className="grid2">
-        <a href="#/hyrox-race" className="btn btn-primary">⏱ 레이스 스톱워치</a>
+        <a href="#/hyrox-race" className="btn btn-primary">레이스 스톱워치</a>
         <a href="#/record?s=hyrox" className="btn">+ 기록하기</a>
       </div>
 
@@ -187,14 +187,14 @@ export function HyroxRace() {
     const { isBetter } = await import('../lib/util');
     w.pr = prev.length > 0 && prev.every((x) => isBetter('For Time', w.result, x.result));
     const id = await db.workouts.add(w);
-    persist(null); toast(w.pr ? '새 PR이에요! 🔥' : '저장했어요'); go('share?id=' + id);
+    persist(null); toast(w.pr ? '새 PR이에요!' : '저장했어요'); go('share?id=' + id);
   };
 
   if (finished || st.stopped) {
     return (
       <main className="screen">
         <div className="between"><h1 className="h1">{finished ? '완주!' : '멈춤'}</h1><span className="display" style={{ fontSize: 40 }}>{hms(splits.reduce((a, s) => a + s.sec, 0))}</span></div>
-        {target && <span className="small muted">목표 {hms(target)} · {splits.reduce((a, s) => a + s.sec, 0) <= target ? '목표 달성 🔥' : `목표보다 ${hms(splits.reduce((a, s) => a + s.sec, 0) - target)} 늦음`}</span>}
+        {target && <span className="small muted">목표 {hms(target)} · {splits.reduce((a, s) => a + s.sec, 0) <= target ? '목표 달성' : `목표보다 ${hms(splits.reduce((a, s) => a + s.sec, 0) - target)} 늦음`}</span>}
         <div className="card"><Splits splits={splits.map((s) => ({ ...s, sec: Math.round(s.sec) }))} target={target} /></div>
         <button type="button" className="btn btn-primary" style={{ minHeight: 56 }} onClick={saveRace}>기록 저장하고 공유</button>
         {!finished && <button type="button" className="btn" onClick={() => persist({ ...st, stopped: undefined })}>이어서 하기</button>}

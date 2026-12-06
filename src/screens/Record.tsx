@@ -13,7 +13,7 @@ import { moveName } from '../lib/util';
 import { CARDIO, MODALITIES, mmss } from '../lib/cardio';
 import { findMove } from '../lib/movements';
 import { addPhotos, MAX_PHOTOS } from '../lib/photos';
-import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel } from '../lib/util';
+import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel, fmtLabel } from '../lib/util';
 
 const FORMATS = ['For Time', 'AMRAP', 'EMOM', 'Tabata', '근력', CARDIO];
 const DRAFT_KEY = 'zone5-record-draft';
@@ -262,7 +262,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       const up = { ...abilityDelta(analyze(all, profile.gender), analyze([...all.filter((x) => x.id !== id), { ...w, id }], profile.gender), id), bests, retest: again };
       if (up.rows.length || bests.length || again.length) sessionStorage.setItem(ABILITY_UP_KEY, JSON.stringify(up)); else sessionStorage.removeItem(ABILITY_UP_KEY);
     } catch { /* ignore */ }
-    toast(pr ? '새 PR이에요! 🔥' : '저장했어요');
+    toast(pr ? '새 PR이에요!' : '저장했어요');
     go('workout?id=' + id + '&saved=1'); // 저장하면 기록 요약 → 거기서 Share
   };
 
@@ -284,7 +284,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   return (
     <main className="screen">
       <div className="between">
-        <span className="row" style={{ gap: 10, minWidth: 0 }}><h1 className="h1" style={{ whiteSpace: 'nowrap', fontSize: editId || again || pre ? 24 : undefined }}>{editId ? 'Edit Workout' : again ? 'RUN IT BACK' : pre ? "Plan Today's WOD" : '운동 기록'}</h1>{!editId && !pre && <a href="#/timer" className="tag" style={{ textDecoration: 'none', color: 'var(--text2)' }}>Timer</a>}</span>
+        <span className="row" style={{ gap: 10, minWidth: 0 }}><h1 className="h1" style={{ whiteSpace: 'nowrap', fontSize: 24 }}>{editId ? 'Edit Workout' : again ? 'RUN IT BACK'  : pre ? "Plan Today's WOD" : 'Log Workout'}</h1>{!editId && !pre && <a href="#/timer" className="tag" style={{ textDecoration: 'none', color: 'var(--text2)' }}>Timer</a>}</span>
         <label className="small muted" style={{ position: 'relative', whiteSpace: 'nowrap', flexShrink: 0 }}>
           {labelDate(day)} ▾
           <input type="date" value={day} max={pre ? undefined : today()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="날짜" style={{ position: 'absolute', inset: 0, opacity: 0, minHeight: 0 }} />
@@ -313,7 +313,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       </div>}
 
       <div className="chips" role="group" aria-label="형식">
-        {FORMATS.map((f) => <button key={f} type="button" className="chip" aria-pressed={format === f} onClick={() => setFormat(f)}>{f}</button>)}
+        {FORMATS.map((f) => <button key={f} type="button" className="chip" aria-pressed={format === f} onClick={() => setFormat(f)}>{fmtLabel(f)}</button>)}
       </div>
 
       {sport === 'crossfit' && (
@@ -399,21 +399,21 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       {!editId && format !== '근력' && !isCardio && (
         <div className="grid2">
           <button type="button" className="btn" aria-pressed={!timerMode} style={!timerMode ? { borderColor: 'var(--text)' } : undefined} onClick={() => setTimerMode(false)}>기록만 입력</button>
-          <button type="button" className="btn" aria-pressed={timerMode} style={timerMode ? { borderColor: 'var(--accent-line)', color: 'var(--accent-text)' } : undefined} onClick={() => setTimerMode(true)}>⏱ 혼자 수행 (타이머)</button>
+          <button type="button" className="btn" aria-pressed={timerMode} style={timerMode ? { borderColor: 'var(--accent-line)', color: 'var(--accent-text)' } : undefined} onClick={() => setTimerMode(true)}>혼자 수행 (타이머)</button>
         </div>
       )}
 
       {timerMode && !editId && format !== '근력' && !isCardio ? (
         <div className="card-accent col" style={{ gap: 10 }}>
           <span className="small">이 WOD에 맞춰 타이머를 세팅해요. {format === 'For Time' ? (capMin ? `타임캡 ${capMin}분.` : '타임캡 없음.') : format === 'AMRAP' ? `${capMin || 12}분 AMRAP.` : format === 'EMOM' ? `${every || 1}분마다 ${sets}라운드.` : `20초 운동 · 10초 휴식 × ${sets > 1 ? sets : 8}.`} 끝나면 이 화면으로 돌아와 결과가 채워져요.</span>
-          <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={startTimer}>▶ 타이머 시작</button>
+          <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={startTimer}>타이머 시작</button>
         </div>
       ) : (
       <section className="col" style={{ gap: 8 }}>
         <h2 className="h2">Result</h2>
         {format === '근력' && (
           <div className="chips" role="group" aria-label="RM">
-            {[[1, '1RM'], [3, '3RM'], [5, '5RM'], [0, '세트 최고']].map(([v, l]) => <button key={l} type="button" className="chip" aria-pressed={rm === v} onClick={() => setRm(v as number)}>{l}</button>)}
+            {[[1, '1RM'], [3, '3RM'], [5, '5RM'], [0, 'Best Set']].map(([v, l]) => <button key={l} type="button" className="chip" aria-pressed={rm === v} onClick={() => setRm(v as number)}>{l}</button>)}
           </div>
         )}
         {format === 'For Time' && (
