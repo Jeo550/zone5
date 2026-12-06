@@ -380,7 +380,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         )).flatMap((row, i) => (editIdx === i && pending ? [row, <div key={'edit-' + i}>{moveCard}</div>] : [row]))}
         {pending && editIdx === null ? moveCard : (
           <div className="col" style={{ gap: 6 }}>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="동작 검색: 한 글자만 쳐도 돼요 (예: ㅅ, 스, th)" aria-label="동작 검색"
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="동작 검색 (예: ㅅ, 스, th)" aria-label="동작 검색"
               onFocus={(e) => { const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); }} style={{ scrollMarginTop: 16 }} />
             {sugg.length > 0 && (
               <div className="suggest">
@@ -417,11 +417,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
           </div>
         )}
         {format === 'For Time' && (
-          <div className="grid2">
-            <div className="label">타임캡 안에
-              <div className="seg" role="group" aria-label="타임캡 결과"><button type="button" aria-pressed={!capped} onClick={() => setCapped(false)}>Finished</button><button type="button" aria-pressed={capped} onClick={() => setCapped(true)}>Time-capped</button></div>
-            </div>
-            <span />
+          <div className="label">타임캡 안에
+            <div className="seg" role="group" aria-label="타임캡 결과"><button type="button" aria-pressed={!capped} onClick={() => setCapped(false)}>Finished</button><button type="button" aria-pressed={capped} onClick={() => setCapped(true)}>Time-capped</button></div>
           </div>
         )}
         {isCardio && splitSecs.length > 0 && (
