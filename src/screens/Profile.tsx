@@ -1,3 +1,4 @@
+import { FEATURES } from '../lib/features';
 import { useRef, useState } from 'react';
 import { InstallCard } from '../Install';
 import { db, hashPin, importBackup, type Profile } from '../lib/db';
@@ -49,7 +50,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
     const next = (pin + d).slice(0, 4);
     setPin(next); setErr('');
     if (next.length === 4) {
-      if (step === 'pin') { setPin1(next); setTimeout(() => { setPin(''); setStep('pin2'); }, 150); }
+      if (step === 'pin') { setPin1(next); setPin(''); setStep('pin2'); }
       else if (next === pin1) save(next);
       else { setErr('PIN이 달라요. 처음부터 다시 입력해 주세요.'); setTimeout(() => { setPin(''); setPin1(''); setStep('pin'); }, 600); }
     }
@@ -102,7 +103,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
         </div>
         <label className="label">체중 kg (선택)<input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="예: 75" className="num" /></label>
       </div>
-      <label className="label">출생연도 (선택, 같은 나이대 평균과 비교할 때 써요)<input inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" className="num" /></label>
+      <label className="label">{FEATURES.averages ? '출생연도 (선택, 같은 나이대 평균과 비교할 때 써요)' : '출생연도 (선택)'}<input inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" className="num" /></label>
       <button type="button" className="toggle-row card" style={{ padding: '0 14px', border: '1px solid var(--line2)' }} aria-pressed={lock} onClick={() => setLock(!lock)}>
         <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>PIN으로 잠그기</span><span className="small muted">다른 사람이 내 기록을 못 열게</span></span>
         <span className={'box' + (lock ? ' on' : '')} aria-hidden="true">{lock && '✓'}</span>
@@ -135,7 +136,7 @@ export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { p
     if (mode === 'enter') {
       if ((await hashPin(next)) === profile.pinHash) onUnlock();
       else { setErr('PIN이 맞지 않아요.'); setTimeout(() => setPin(''), 400); }
-    } else if (mode === 'new1') { setFirst(next); setTimeout(() => { setPin(''); setMode('new2'); }, 150); }
+    } else if (mode === 'new1') { setFirst(next); setPin(''); setMode('new2'); }
     else if (mode === 'new2') {
       if (next === first) { await db.profiles.update(profile.id!, { pinHash: await hashPin(next) }); onUnlock(); }
       else { setErr('PIN이 달라요. 처음부터 다시 정해 주세요.'); setTimeout(() => { setPin(''); setFirst(''); setMode('new1'); }, 600); }
