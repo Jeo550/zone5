@@ -74,7 +74,7 @@ export function CrossFit() {
 
       <section className="col" style={{ gap: 0 }}>
         <h2 className="h2" style={{ marginBottom: 4 }}>최근 크로스핏</h2>
-        {recent.length ? recent.map((w) => <WorkoutRow key={w.id} w={w} onClick={() => go('history?d=' + w.date)} />) : <div className="empty">아직 크로스핏 기록이 없어요.</div>}
+        {recent.length ? recent.map((w) => <WorkoutRow key={w.id} w={w} onClick={() => go('workout?id=' + w.id)} />) : <div className="empty">아직 크로스핏 기록이 없어요.</div>}
       </section>
     </main>
   );
