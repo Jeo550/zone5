@@ -16,6 +16,7 @@ export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void })
   return (
     <button type="button" className="list-row" onClick={onClick} style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid var(--line)', padding: 0, textAlign: 'left' }}>
       <span className="num muted" style={{ width: 40, fontSize: 13 }}>{relDay(w.date)}</span>
+      {w.photos?.length ? <img src={w.photos[0]} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} /> : null}
       <span className="col" style={{ flex: 1, gap: 0, minWidth: 0 }}>
         <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{wodName(w)}</span>
         <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · Rx' : ' · 스케일'}{w.team && w.team > 1 ? ' · 2인 팀' : ''}{w.capMin && w.format === 'For Time' ? ` · 캡 ${w.capMin}분` : ''}</span>
@@ -174,7 +175,7 @@ export function Home() {
         <div className="between" style={{ marginBottom: 4 }}><h2 className="h2">RECENT</h2>{sorted.length > 0 && <a href="#/history" className="small muted">See All</a>}</div>
         {sorted.length === 0
           ? <div className="empty">첫 WOD를 기록해 보세요.<a href="#/record" className="btn btn-primary" style={{ width: '100%' }}>오늘 운동 기록하기</a></div>
-          : sorted.slice(0, 5).map((w) => <WorkoutRow key={w.id} w={w} onClick={() => go('history?d=' + w.date)} />)}
+          : sorted.slice(0, 5).map((w) => <WorkoutRow key={w.id} w={w} onClick={() => go('workout?id=' + w.id)} />)}
       </section>
     </main>
   );

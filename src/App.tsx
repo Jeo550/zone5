@@ -7,6 +7,7 @@ import { Home } from './screens/Home';
 import { Record } from './screens/Record';
 import { History } from './screens/History';
 import { Share } from './screens/Share';
+import { Workout } from './screens/Workout';
 import { Settings } from './screens/Settings';
 import { Titles } from './screens/Titles';
 import { Nav } from './Nav';
@@ -85,6 +86,7 @@ export function App() {
     case 'hyrox-race': screen = FEATURES.hyrox ? <HyroxRace /> : <Home />; break;
     case 'timer': screen = <Timer key={route.params.toString()} />; break;
     case 'history': screen = <History initial={route.params.get('d') || undefined} />; break;
+    case 'workout': screen = <Workout id={Number(route.params.get('id'))} saved={route.params.get('saved') === '1'} key={route.params.toString()} />; break;
     case 'share': screen = <Share id={Number(route.params.get('id'))} />; break;
     case 'titles': screen = FEATURES.titles || FEATURES.missions ? <Titles /> : <Home />; break;
     case 'settings': screen = <Settings onNewProfile={() => setCreating(true)} onSwitch={(id) => { choose(id); setUnlocked(false); try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ } }} />; break;
