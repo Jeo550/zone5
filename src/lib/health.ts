@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import type { HealthDataType, Workout as HcWorkout } from '@capgo/capacitor-health';
+import { Health, type HealthDataType, type Workout as HcWorkout } from '@capgo/capacitor-health';
 import { db, type Profile, type Workout } from './db';
 
 // 헬스 커넥트(안드로이드) 연동. 삼성 헬스·가민 커넥트 등이 헬스 커넥트에 넣은 운동·심박·칼로리를
@@ -29,17 +29,18 @@ export const healthConnected = () => { try { return localStorage.getItem(CONNECT
 export const healthAuto = () => { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch { return true; } };
 export const setHealthAuto = (on: boolean) => { try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* ignore */ } };
 
-async function plugin() { return (await import('@capgo/capacitor-health')).Health; }
+// 주의: 플러그인 객체(Health)는 await 하면 안 됨 (Promise가 .then()을 불러 에러)
+
 
 export async function healthAvailable(): Promise<{ ok: boolean; reason?: string }> {
   if (!healthSupported()) return { ok: false, reason: '플레이 스토어 앱에서만 쓸 수 있어요' };
-  try { const r = await (await plugin()).isAvailable(); return { ok: r.available, reason: r.available ? undefined : '헬스 커넥트가 없어요. 플레이 스토어에서 설치해 주세요' }; }
+  try { const r = await Health.isAvailable(); return { ok: r.available, reason: r.available ? undefined : '헬스 커넥트가 없어요. 플레이 스토어에서 설치해 주세요' }; }
   catch { return { ok: false, reason: '헬스 커넥트를 확인하지 못했어요' }; }
 }
 
 /** 권한 창을 띄운다. 운동과 심박을 허락해야 연결된 걸로 본다 */
 export async function connectHealth(): Promise<boolean> {
-  const H = await plugin();
+  const H = Health;
   const r = await H.requestAuthorization({ read: READ });
   const ok = r.readAuthorized.includes('workouts') && r.readAuthorized.includes('heartRate');
   try { localStorage.setItem(CONNECTED_KEY, ok ? '1' : '0'); } catch { /* ignore */ }
@@ -50,14 +51,14 @@ export async function connectHealth(): Promise<boolean> {
 export async function refreshHealthStatus(): Promise<boolean> {
   if (!healthSupported()) return false;
   try {
-    const r = await (await plugin()).checkAuthorization({ read: READ });
+    const r = await Health.checkAuthorization({ read: READ });
     const ok = r.readAuthorized.includes('workouts') && r.readAuthorized.includes('heartRate');
     try { localStorage.setItem(CONNECTED_KEY, ok ? '1' : '0'); } catch { /* ignore */ }
     return ok;
   } catch { return healthConnected(); }
 }
 
-export async function openHealthSettings() { try { await (await plugin()).openHealthConnectSettings(); } catch { /* ignore */ } }
+export async function openHealthSettings() { try { await Health.openHealthConnectSettings(); } catch { /* ignore */ } }
 export async function disconnectHealth() { try { localStorage.setItem(CONNECTED_KEY, '0'); } catch { /* ignore */ } }
 
 const APPS: Record<string, string> = {
@@ -111,7 +112,7 @@ const dayRange = (date: string) => { const s = new Date(date + 'T00:00:00'); con
 
 /** 그날 헬스 커넥트에 들어온 운동 (2분 넘는 것만, 시간순) */
 export async function sessionsOn(date: string): Promise<Session[]> {
-  const H = await plugin();
+  const H = Health;
   const { s, e } = dayRange(date);
   const r = await H.queryWorkouts({ startDate: s.toISOString(), endDate: e.toISOString(), limit: 50, ascending: true });
   return r.workouts
@@ -133,7 +134,7 @@ export function pickSession(list: Session[], w: Pick<Workout, 'date' | 'createdA
 
 /** 고른 운동의 심박을 읽어 HealthData로 */
 export async function readSession(x: Session, maxHr: number): Promise<HealthData> {
-  const H = await plugin();
+  const H = Health;
   const r = await H.readSamples({ dataType: 'heartRate', startDate: x.start, endDate: x.end, limit: 10000, ascending: true });
   const s0 = new Date(x.start).getTime(), e0 = new Date(x.end).getTime();
   const samples = r.samples
