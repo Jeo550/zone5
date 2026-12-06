@@ -16,6 +16,10 @@ import '@fontsource/noto-sans-kr/900.css';
 import './styles.css';
 import './Install';
 import { App } from './App';
+import { inject } from '@vercel/analytics';
+
+// Vercel 방문자 통계 (쿠키 없음, 개인 기록 데이터는 보내지 않음)
+inject();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
