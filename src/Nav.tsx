@@ -6,7 +6,7 @@ const I = {
 };
 
 function Icon({ d }: { d: React.ReactNode }) {
-  return <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 }
 
 export function Nav({ current }: { current: string }) {
@@ -16,7 +16,7 @@ export function Nav({ current }: { current: string }) {
       <a href="#/home" aria-current={cur('home')}><Icon d={I.home} />Home</a>
       <a href="#/history" aria-current={cur('history')}><Icon d={I.history} />History</a>
       <a href="#/record" aria-label="운동 기록하기" aria-current={cur('record')} style={{ minHeight: 48 }}>
-        <span className="plus"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span>
+        <span className="plus"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span>
       </a>
       <a href="#/share" aria-current={cur('share')}><Icon d={I.share} />Share</a>
       <a href="#/settings" aria-current={cur('settings')}><Icon d={I.settings} />Profile</a>

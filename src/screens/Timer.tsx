@@ -101,7 +101,7 @@ export function Timer() {
     return (
       <main className="screen">
         <div className="between"><h1 className="h1">Timer</h1>{cfg.fromRecord && <button type="button" className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => go('record?resume=1')}>기록으로</button>}</div>
-        {cfg.name && <div className="card-accent col" style={{ gap: 2 }}><span style={{ fontWeight: 900 }}>{cfg.name}</span>{cfg.lines?.map((l, i) => <span key={i} className="small muted">{l}</span>)}</div>}
+        {cfg.name && <div className="card-accent col" style={{ gap: 2 }}><span style={{ fontWeight: 600 }}>{cfg.name}</span>{cfg.lines?.map((l, i) => <span key={i} className="small muted">{l}</span>)}</div>}
         <div className="seg" role="group" aria-label="타이머 종류">{MODES.map((m) => <button key={m} type="button" aria-pressed={cfg.mode === m} onClick={() => set({ mode: m })}>{m}</button>)}</div>
         <div className="card col" style={{ gap: 12 }}>
           {cfg.mode === 'For Time' && <><NumField label="타임캡 (없으면 비워 두기)" value={cfg.cap} onChange={(v) => set({ cap: v })} unit="분" /><span className="small muted">끝나면 '끝!'을 누르세요. 캡이 되면 자동으로 멈춰요.</span></>}

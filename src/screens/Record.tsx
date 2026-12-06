@@ -256,7 +256,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
 
   const moveCard = pending ? (
           <div className="card col" style={{ gap: 10, border: '1px solid var(--accent-border)' }}>
-            <div className="between"><span style={{ fontWeight: 700 }}>{editIdx !== null && <span className="display" style={{ color: 'var(--accent-text)', letterSpacing: 1, marginRight: 6 }}>EDIT {editIdx + 1}</span>}{isCustom(pending.key) ? mvName || pending.ko : pending.en || pending.ko} <span className="muted small">{pending.en ? pending.ko : ''}</span></span><button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={cancelMove}>Cancel</button></div>
+            <div className="between"><span style={{ fontWeight: 600 }}>{editIdx !== null && <span className="display" style={{ color: 'var(--accent-text)', letterSpacing: 1, marginRight: 6 }}>EDIT {editIdx + 1}</span>}{isCustom(pending.key) ? mvName || pending.ko : pending.en || pending.ko} <span className="muted small">{pending.en ? pending.ko : ''}</span></span><button type="button" className="btn-ghost btn" style={{ minHeight: 32 }} onClick={cancelMove}>Cancel</button></div>
             {isCustom(pending.key) && editIdx !== null && <label className="label">동작 이름<input value={mvName} onChange={(e) => setMvName(e.target.value)} /></label>}
             <span className="small muted">{KIND[pending.kind].hint}{KIND[pending.kind].weight ? ' · 라운드마다 무게가 다르면 쉼표로 (95,115,135), 소수점도 돼요' : ''}</span>
             <div className={KIND[pending.kind].weight ? 'grid2' : ''}>
@@ -283,11 +283,11 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       {planId && !pre && <div className="card-accent small" style={{ padding: '10px 14px' }}>미리 넣어 둔 와드예요. 결과만 넣고 저장하면 돼요.</div>}
       {waiting.length > 0 && (
         <div className="card-accent col" style={{ gap: 8 }}>
-          <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>넣어 둔 와드로 기록할까요?</span>
+          <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>넣어 둔 와드로 기록할까요?</span>
           {waiting.slice(0, 3).map((p) => (
             <button key={p.id} type="button" className="btn between" style={{ minHeight: 48, textAlign: 'left' }} onClick={() => loadPlan(p)}>
               <span className="col" style={{ gap: 0, minWidth: 0 }}><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</b><span className="small muted">{labelDate(p.date)} · {p.format}{setsLabel(p)}</span></span>
-              <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700, whiteSpace: 'nowrap' }}>불러오기 ›</span>
+              <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600, whiteSpace: 'nowrap' }}>불러오기 ›</span>
             </button>
           ))}
         </div>
@@ -307,7 +307,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       {sport === 'crossfit' && (
         <div className="between card" style={{ padding: '8px 8px 8px 16px' }}>
           <span className="col" style={{ gap: 0 }}>
-            <span style={{ fontWeight: 700 }}>{format === '근력' || isCardio ? '세트 수' : '세트 (라운드) 수'}</span>
+            <span style={{ fontWeight: 600 }}>{format === '근력' || isCardio ? '세트 수' : '세트 (라운드) 수'}</span>
             <span className="small muted">{format === 'EMOM' ? '몇 분(라운드) 동안 했는지' : format === 'AMRAP' ? '같은 AMRAP을 몇 번 했는지' : format === '근력' ? '예: 5x5면 5' : isCardio ? '인터벌이면 세트 수, 한 번이면 1' : '예: 5 Rounds For Time이면 5'}</span>
           </span>
           <span className="row" style={{ gap: 4 }}>
@@ -328,18 +328,18 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       )}
 
       <div className="col" style={{ gap: 6 }}>
-        <label className="label">WOD 이름<input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={isCardio ? cardioName : sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 700 }} /></label>
+        <label className="label">WOD 이름<input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={isCardio ? cardioName : sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 600 }} /></label>
         {(nameSugg.length > 0 || benchSugg.length > 0) && (
           <div className="suggest">
             {benchSugg.map((b) => <button key={b.name} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickBench(b)}><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{b.name}</b><span className="small muted">{b.desc}</span></span><span className="tag">벤치마크</span></button>)}
-            {nameSugg.map((w) => <button key={w.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickWod(w)}><span style={{ fontWeight: 700 }}>{w.name}</span><span className="tag">내 WOD · {w.format}{setsLabel(w)}</span></button>)}
+            {nameSugg.map((w) => <button key={w.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickWod(w)}><span style={{ fontWeight: 600 }}>{w.name}</span><span className="tag">내 WOD · {w.format}{setsLabel(w)}</span></button>)}
           </div>
         )}
         {last && (
           <div className="card-accent col" style={{ gap: 4 }}>
-            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>지난번 {last.name} · {labelDate(last.date)}</span>
+            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>지난번 {last.name} · {labelDate(last.date)}</span>
             <span className="small">기록 {displayResult(last.format, last.result) || '-'}{best && best.result ? ` · 최고 ${displayResult(best.format, best.result)}` : ''}</span>
-            {cmp && <span className="small" style={{ fontWeight: 700, color: cmp.good ? 'var(--text)' : 'var(--accent-text)' }}>지금 입력: {displayResult(format, finalResult)} · {cmp.text}</span>}
+            {cmp && <span className="small" style={{ fontWeight: 600, color: cmp.good ? 'var(--text)' : 'var(--accent-text)' }}>지금 입력: {displayResult(format, finalResult)} · {cmp.text}</span>}
             {last.next && <span className="small muted">다음엔: {last.next}</span>}
             {!last.next && last.bad && <span className="small muted">아쉬운 점: {last.bad}</span>}
           </div>

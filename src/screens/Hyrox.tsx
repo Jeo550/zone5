@@ -155,7 +155,7 @@ export function HyroxRace() {
         <h1 className="h1">레이스 스톱워치</h1>
         <div className="seg" role="group" aria-label="종류"><button type="button" aria-pressed={kind === 'sim'} onClick={() => setKind('sim')}>시뮬레이션</button><button type="button" aria-pressed={kind === 'race'} onClick={() => setKind('race')}>대회</button></div>
         <button type="button" className="toggle-row" aria-pressed={rz} onClick={() => setRz(!rz)}>
-          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>록스존 따로 재기</span><span className="small muted">러닝↔스테이션 사이 이동 시간을 따로 봐요</span></span>
+          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>록스존 따로 재기</span><span className="small muted">러닝↔스테이션 사이 이동 시간을 따로 봐요</span></span>
           <span className={'box' + (rz ? ' on' : '')} aria-hidden="true">{rz && '✓'}</span>
         </button>
         <p className="small muted" style={{ margin: 0 }}>구간이 끝날 때마다 화면 아무 데나 크게 한 번 탭하면 다음 구간으로 넘어가요. 화면이 꺼져도 시간은 계속 흘러요.</p>
@@ -208,7 +208,7 @@ export function HyroxRace() {
     <main className="screen" style={{ minHeight: '100dvh', paddingBottom: 130 }}>
       <div className="between"><span className="small muted">{st.marks.length + 1} / {segs.length}</span><span className="num" style={{ fontSize: 20 }}>{hms(total)}</span></div>
       <button type="button" onClick={tap} aria-label={`${cur.label} 끝, 다음 구간으로`} style={{ flex: 1, minHeight: '58dvh', borderRadius: 20, border: '1px solid var(--line2)', background: cur.kind === 'station' ? 'var(--accent-bg)' : 'var(--card)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-        <span style={{ fontSize: 22, fontWeight: 900, color: cur.kind === 'station' ? 'var(--accent-text)' : 'var(--text)' }}>{cur.label}</span>
+        <span style={{ fontSize: 22, fontWeight: 600, color: cur.kind === 'station' ? 'var(--accent-text)' : 'var(--text)' }}>{cur.label}</span>
         <span className="display" style={{ fontSize: 110 }}>{hms(curSec)}</span>
         {curTarget && <span className="num small" style={{ color: curSec > curTarget ? 'var(--accent-text)' : 'var(--muted)' }}>목표 {hms(curTarget)}</span>}
         <span className="small muted" style={{ marginTop: 18 }}>탭 → 다음: {nextSeg ? nextSeg.label : '골인'}</span>

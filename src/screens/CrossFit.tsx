@@ -51,7 +51,7 @@ export function CrossFit() {
               <div key={b.name} style={{ borderBottom: '1px solid var(--line)' }}>
                 <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : b.name)} style={{ width: '100%', background: 'transparent', border: 'none', padding: '12px 16px', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10 }}>
                   <span className="col" style={{ gap: 0, flex: 1, minWidth: 0 }}>
-                    <span style={{ fontWeight: 900 }}>{b.name} <span className="tag" style={{ marginLeft: 4 }}>{b.kind === 'Hero' ? 'Hero' : 'Girl'}</span></span>
+                    <span style={{ fontWeight: 600 }}>{b.name} <span className="tag" style={{ marginLeft: 4 }}>{b.kind === 'Hero' ? 'Hero' : 'Girl'}</span></span>
                     <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.desc}</span>
                   </span>
                   <span className="num" style={{ fontSize: 18, color: best ? 'var(--text)' : 'var(--faint)' }}>{best ? displayResult(best.format, best.result) : '—'}</span>

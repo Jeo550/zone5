@@ -48,15 +48,15 @@ export function History({ initial }: { initial?: string }) {
       </div>
 
       <section className="col" style={{ gap: 10 }}>
-        <div className="between"><h2 className="h2">{labelDate(sel)}</h2>{sel <= t && <a href={'#/record?d=' + sel} className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>+ 이날 기록 추가</a>}</div>
+        <div className="between"><h2 className="h2">{labelDate(sel)}</h2>{sel <= t && <a href={'#/record?d=' + sel} className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>+ 이날 기록 추가</a>}</div>
         {list.length === 0 ? <div className="empty">이날은 기록이 없어요.</div> : list.map((w) => (
           <div key={w.id} className="card col" style={{ gap: 10 }}>
             <button type="button" onClick={() => setOpen(open === w.id ? null : w.id!)} style={{ background: 'transparent', border: 'none', padding: 0, textAlign: 'left' }} aria-expanded={open === w.id}>
               <div className="between">
                 <span className="col" style={{ gap: 2 }}>
                   <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · Rx' : ' · 스케일'}{w.team && w.team > 1 ? ' · 2인 팀' : ''}{w.capMin && w.format === 'For Time' ? ` · 캡 ${w.capMin}분` : ''}{w.durationMin ? ` · ${w.durationMin}분` : ''}</span>
-                  <span style={{ fontWeight: 900, fontSize: 18 }}>{wodName(w)}</span>
-                  {w.best?.length ? <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span className="display" style={{ letterSpacing: 1 }}>NEW BEST</span> · {w.best.map((b) => `${b.name} ${b.lb}lb`).join(', ')}</span> : null}
+                  <span style={{ fontWeight: 600, fontSize: 18 }}>{wodName(w)}</span>
+                  {w.best?.length ? <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span className="display" style={{ letterSpacing: 1 }}>NEW BEST</span> · {w.best.map((b) => `${b.name} ${b.lb}lb`).join(', ')}</span> : null}
                 </span>
                 <span className="row">{w.pr && <span className="pr">PR</span>}<span className="num" style={{ fontSize: 22 }}>{displayResult(w.format, w.result) || '-'}</span></span>
               </div>

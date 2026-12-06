@@ -82,7 +82,7 @@ export function WodImport({ gender, onApply }: { gender: 'm' | 'f'; onApply: (p:
       {fileInput}
       {parsed && !busy && (
         <div className="col" style={{ gap: 4 }}>
-          <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>READ AS</span>
+          <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>READ AS</span>
           <span className="small"><b>{parsed.name || '이름 없음'}</b> · {fmtLine}</span>
           {parsed.moves.length ? parsed.moves.map((m, i) => (
             <span key={i} className="small">{i + 1}. {moveText(m)}{m.key.startsWith('custom-') ? ' (직접 추가)' : ''}</span>

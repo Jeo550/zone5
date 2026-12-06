@@ -22,8 +22,8 @@ export function AbilityUpCard({ id }: { id: number }) {
         <div className="col" style={{ gap: 6 }}>
           {bests.map((b) => (
             <div key={b.name} className="between">
-              <span style={{ fontWeight: 800 }}>{b.name}</span>
-              <span className="num"><span className="muted">{b.prev} → </span><b style={{ fontSize: 20 }}>{b.now}</b><span className="muted" style={{ fontSize: 12 }}>lb</span><span style={{ color: 'var(--accent-text)', fontWeight: 800, marginLeft: 8 }}>+{b.now - b.prev}</span></span>
+              <span style={{ fontWeight: 600 }}>{b.name}</span>
+              <span className="num"><span className="muted">{b.prev} → </span><b style={{ fontSize: 20 }}>{b.now}</b><span className="muted" style={{ fontSize: 12 }}>lb</span><span style={{ color: 'var(--accent-text)', fontWeight: 600, marginLeft: 8 }}>+{b.now - b.prev}</span></span>
             </div>
           ))}
           <span className="small muted">최고 무게를 갱신했어요.</span>
@@ -31,7 +31,7 @@ export function AbilityUpCard({ id }: { id: number }) {
       )}
       {again.map((r) => (
         <div key={r.name} className="col" style={{ gap: 2, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-          <span style={{ fontWeight: 800 }}>{r.name} 1RM 다시 재볼 때예요</span>
+          <span style={{ fontWeight: 600 }}>{r.name} 1RM 다시 재볼 때예요</span>
           <span className="small muted">오늘 든 무게로 보면 1RM이 약 <b style={{ color: 'var(--text)' }}>{r.est}lb</b>. 지금 기록된 1RM은 {r.one}lb예요.</span>
         </div>
       ))}
@@ -40,18 +40,18 @@ export function AbilityUpCard({ id }: { id: number }) {
           {(bests.length > 0 || again.length > 0) && <span className="display" style={{ fontSize: 16, letterSpacing: 1, color: 'var(--muted)' }}>ABILITY UP</span>}
           {up.rows.map((r) => (
             <div key={r.d} className="between">
-              <span style={{ fontWeight: 700 }}>{axisName(r.d)}</span>
+              <span style={{ fontWeight: 600 }}>{axisName(r.d)}</span>
               <span className="num">
                 <span className="muted">{r.from ?? '—'} → </span>
                 <b style={{ fontSize: 18 }}>{r.to}</b>
-                <span style={{ color: 'var(--accent-text)', fontWeight: 800, marginLeft: 8 }}>{r.from === null ? 'NEW' : '+' + (r.to - r.from)}</span>
+                <span style={{ color: 'var(--accent-text)', fontWeight: 600, marginLeft: 8 }}>{r.from === null ? 'NEW' : '+' + (r.to - r.from)}</span>
               </span>
             </div>
           ))}
           {o1 !== null && o0 !== o1 && <span className="small muted">OVERALL {o0 ?? '—'} → <b style={{ color: 'var(--text)' }}>{o1}</b></span>}
         </div>
       )}
-      <a href="#/settings" className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>내 능력·1RM 보기 ›</a>
+      <a href="#/settings" className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>내 능력·1RM 보기 ›</a>
     </div>
   );
 }
