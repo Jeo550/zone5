@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ZONE5</string>
+    <string name="title_activity_main">ZONE5</string>
+    <string name="package_name">com.zone5.app</string>
+    <string name="custom_url_scheme">com.zone5.app</string>
+    <!-- 헬스 커넥트 권한 창의 "개인정보처리방침" 링크 -->
+    <string name="health_connect_privacy_policy_url">https://zone5.vercel.app/privacy.html</string>
+</resources>

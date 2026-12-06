@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 
 // 크롬이 주는 설치 이벤트를 앱 시작 때부터 잡아 둔다
 interface BIPEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -15,13 +16,14 @@ const inApp = isKakao || /Instagram|FBAN|FBAV|NAVER\(|Line\/|DaumApps|everytimeA
 const isSamsung = /SamsungBrowser/i.test(ua);
 
 export function isStandalone(): boolean {
+  if (Capacitor.isNativePlatform()) return true; // 플레이 스토어 앱(Capacitor) 안
   return matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 }
 
 // 안드로이드 카톡 인앱 브라우저면 바로 크롬(기본 브라우저)으로 넘긴다
 let tried = false;
 try { tried = sessionStorage.getItem('zone5-ext') === '1'; sessionStorage.setItem('zone5-ext', '1'); } catch { /* ignore */ }
-if (isKakao && isAndroid && !tried) {
+if (isKakao && isAndroid && !tried && !Capacitor.isNativePlatform()) {
   location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
 }
 

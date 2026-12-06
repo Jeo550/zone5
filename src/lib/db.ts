@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import type { HealthData } from './health';
 
 export type Sport = 'crossfit' | 'hyrox';
 export type Kind = 'w' | 'r' | 'd' | 'c'; // 횟수+무게, 횟수만, 거리(m), 칼로리
@@ -15,6 +16,7 @@ export interface Profile {
   googleSub?: string; // 연결된 구글 계정 (PIN 찾기·드라이브 백업)
   googleEmail?: string;
   avatar?: string; // 프로필 사진 (작은 JPEG data URL)
+  maxHr?: number; // 최대 심박 직접 입력 (없으면 나이로 계산)
   createdAt: number;
 }
 
@@ -51,6 +53,8 @@ export interface Workout {
   pr: boolean;
   best?: { name: string; lb: number }[]; // 이 기록에서 최고 무게를 갱신한 동작
   photos?: string[]; // 오늘의 사진 (JPEG data URL, 최대 3장, 첫 장이 대표 사진)
+  health?: HealthData; // 워치 심박·칼로리 (헬스 커넥트)
+  healthOff?: boolean; // 사용자가 워치 기록을 뗌 → 자동으로 다시 붙이지 않음
   createdAt: number;
 }
 

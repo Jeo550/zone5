@@ -8,6 +8,7 @@ import { Splits } from './Hyrox';
 import { addPhotos, MAX_PHOTOS, savePhoto } from '../lib/photos';
 import { compareText, displayResult, isBetter, labelDate, moveName, musclesOf, sameWod, wodName } from '../lib/util';
 import { CARDIO } from '../lib/cardio';
+import { HeartCard } from '../HeartCard';
 
 const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
@@ -140,7 +141,7 @@ export function Workout({ id, saved }: { id: number; saved?: boolean }) {
         </div>
       )}
 
-      {/* HEART RATE (Health Connect) — 심박 연동 스레드에서 <HeartCard workout={w} /> 를 여기에 넣음 */}
+      <HeartCard workout={w} />
 
       {(w.tags.length > 0 || w.good || w.bad || w.next) && (
         <section className="col" style={{ gap: 8 }}>

@@ -5,6 +5,7 @@ import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
 import { drawOverlay, PRESET_COUNT, PRESET_ICONS } from './overlay';
 import { drawBlock, fitBlock, fitOne, minHeight, wodLines, wrapLine, type Block } from '../lib/wodblock';
+import { HR_ITEMS, hrLine, hrStatList, type HrItem } from '../lib/health';
 import { compareText, displayResult, labelDate, moveName, wodName, moveText, musclesOf, sameWod, streak } from '../lib/util';
 
 const W = 1080;
@@ -39,7 +40,7 @@ const TPLS: { k: Tpl; label: string; hint: string }[] = [
 const OWN_HEADER: Tpl[] = ['poster', 'minimal', 'receipt', 'frame', 'stamp'];
 const hms = (sec: number) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(x).padStart(2, '0'); };
 const SG = (px: number, wt = 500) => `${wt} ${Math.round(px)}px "Space Grotesk", "Noto Sans KR"`;
-interface Meta { level?: string; prev?: string; cmp?: string }
+interface Meta { level?: string; prev?: string; cmp?: string; hr?: string; hrStats?: { l: string; v: string; u?: string }[] }
 type Ratio = '9:16' | '4:5' | '1:1';
 const RATIOS: { k: Ratio; label: string; h: number }[] = [
   { k: '9:16', label: '스토리 9:16', h: 1920 }, { k: '4:5', label: '피드 4:5', h: 1350 }, { k: '1:1', label: '정사각 1:1', h: 1080 }
@@ -136,6 +137,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
   const extras: string[] = [];
   if (o.level && level) extras.push(level);
   if (o.moves) extras.push(...wodLines(w)); // 와드 내용은 전부 (잘리지 않게 아래 exFit이 크기를 맞춤)
+  if (meta.hr) extras.push(meta.hr); // 워치 심박 (헬스 커넥트)
   if (o.muscles) { const ms = musclesOf(w); if (ms.length) extras.push(ms.join(' · ')); }
   if (o.streak && st > 1) extras.push(`${st}일 연속`);
   const res = displayResult(w.format, w.result) || w.format.toUpperCase();
@@ -228,6 +230,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     }
     if (o.muscles) { const ms = musclesOf(w); if (ms.length) rows.push(['MUSCLES', ms.slice(0, 3).join(' · ')]); }
     if (o.level && level) rows.push(['LEVEL', level.replace(/^.*LV\./, 'LV.')]);
+    for (const h of meta.hrStats || []) rows.push([h.l, h.v + (h.u ? ' ' + h.u.toUpperCase() : '')]);
     if (o.streak && st > 1) rows.push(['STREAK', `${st}일`]);
     const npx = fit(ctx, nm, pw - pad * 2, 96 * k, 40);
     let rpx = fit(ctx, res, pw - pad * 2 - (showPR ? 150 * ks : 0), 170 * k, 60);
@@ -587,13 +590,16 @@ export function Share({ id }: { id: number }) {
   const hasSplits = !!(w && w.sport === 'hyrox' && w.splits?.length);
   const tplList = TPLS;
   const tplNow: Tpl = TPLS.some((t) => t.k === tpl) ? tpl : 'bottom';
-  const meta = useMemo<Meta>(() => {
+  const [hrItems, setHrItems] = useState<HrItem[]>([]); // 심박은 기본 꺼짐 (2026-12-06 Jay)
+  const hrMeta = useMemo<Pick<Meta, 'hr' | 'hrStats'>>(() => (w?.health && hrItems.length ? { hr: hrLine(w.health, hrItems), hrStats: hrStatList(w.health, hrItems) } : {}), [w?.health, hrItems]);
+  const metaBase = useMemo<Meta>(() => {
     if (!ws || !w) return { level: lvText };
     const prev = ws.filter((x) => x.id !== w.id && sameWod(x, w) && (x.date < w.date || (x.date === w.date && x.createdAt < w.createdAt)) && x.result).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt))[0];
     if (!prev) return { level: lvText };
     const c = compareText(w.format, w.result, prev.result);
     return { level: lvText, prev: displayResult(prev.format, prev.result), cmp: c?.text.replace('지난번보다 ', '') };
   }, [ws, w, lvText]);
+  const meta = useMemo<Meta>(() => ({ ...metaBase, ...hrMeta }), [metaBase, hrMeta]);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -604,7 +610,7 @@ export function Share({ id }: { id: number }) {
     const work = workRef.current || (workRef.current = document.createElement('canvas'));
     const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone, ts };
     const drawn = overlay
-      ? drawOverlay(work, w, src, { H, zoom, ox: pan.x, oy: pan.y, tone, ts }, preset)
+      ? drawOverlay(work, w, src, { H, zoom, ox: pan.x, oy: pan.y, tone, ts }, preset, meta.hrStats)
       : draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tplNow, look, meta);
     drawn.then(() => {
       if (!alive || !viewRef.current) return;
@@ -837,6 +843,10 @@ export function Share({ id }: { id: number }) {
           ))}
         </div>
       </div>}
+      {w.health && <section className="col" style={{ gap: 8 }}>
+        <span className="small muted">워치 심박 · 넣을 것만 골라요</span>
+        <div className="chips">{HR_ITEMS.filter((x) => hrStatList(w.health!, [x.k]).length).map((x) => <button key={x.k} type="button" className="chip" aria-pressed={hrItems.includes(x.k)} onClick={() => setHrItems(hrItems.includes(x.k) ? hrItems.filter((k) => k !== x.k) : HR_ITEMS.map((i) => i.k).filter((k) => k === x.k || hrItems.includes(k)))}>{x.label}</button>)}</div>
+      </section>}
       {!overlay && <section className="col" style={{ gap: 8 }}>
         <span className="small muted">기본은 WOD 내용과 기록. 더 넣거나 뺄 것만 골라요.</span>
         <div className="chips">{OPTS.filter((x) => x.k !== 'pr' || w.pr).map((x) => <button key={x.k} type="button" className="chip" aria-pressed={o[x.k]} onClick={() => setO({ ...o, [x.k]: !o[x.k] })}>{x.label}</button>)}</div>
