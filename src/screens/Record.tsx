@@ -272,8 +272,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   return (
     <main className="screen">
       <div className="between">
-        <span className="row" style={{ gap: 10 }}><h1 className="h1">{editId ? 'Edit Workout' : again ? 'RUN IT BACK' : pre ? "Plan Today's WOD" : '운동 기록'}</h1>{!editId && !pre && <a href="#/timer" className="tag" style={{ textDecoration: 'none', color: 'var(--text2)' }}>Timer</a>}</span>
-        <label className="small muted" style={{ position: 'relative' }}>
+        <span className="row" style={{ gap: 10, minWidth: 0 }}><h1 className="h1" style={{ whiteSpace: 'nowrap', fontSize: editId || again || pre ? 24 : undefined }}>{editId ? 'Edit Workout' : again ? 'RUN IT BACK' : pre ? "Plan Today's WOD" : '운동 기록'}</h1>{!editId && !pre && <a href="#/timer" className="tag" style={{ textDecoration: 'none', color: 'var(--text2)' }}>Timer</a>}</span>
+        <label className="small muted" style={{ position: 'relative', whiteSpace: 'nowrap', flexShrink: 0 }}>
           {labelDate(day)} ▾
           <input type="date" value={day} max={pre ? undefined : today()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="날짜" style={{ position: 'absolute', inset: 0, opacity: 0, minHeight: 0 }} />
         </label>
@@ -368,7 +368,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         )).flatMap((row, i) => (editIdx === i && pending ? [row, <div key={'edit-' + i}>{moveCard}</div>] : [row]))}
         {pending && editIdx === null ? moveCard : (
           <div className="col" style={{ gap: 6 }}>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="동작 검색: 한 글자만 쳐도 돼요 (예: ㅅ, 스, th)" aria-label="동작 검색" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="동작 검색: 한 글자만 쳐도 돼요 (예: ㅅ, 스, th)" aria-label="동작 검색"
+              onFocus={(e) => { const el = e.currentTarget; setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); }} style={{ scrollMarginTop: 16 }} />
             {sugg.length > 0 && (
               <div className="suggest">
                 {sugg.map((m) => <button key={m.key} type="button" onClick={() => pick(m)}><span><b>{m.en || m.ko}</b> <span className="muted small">{m.ko}</span></span><span className="tag">{KIND[m.kind].label}</span></button>)}

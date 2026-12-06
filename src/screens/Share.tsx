@@ -743,7 +743,7 @@ export function Share({ id }: { id: number }) {
       <AbilityUpCard id={w.id!} />
       {sorted.length > 1 && (
         <div className="chips" style={{ flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: 2 }}>
-          {sorted.slice(0, 8).map((x) => <button key={x.id} type="button" className="chip" style={{ whiteSpace: 'nowrap' }} aria-pressed={x.id === w.id} onClick={() => go('share?id=' + x.id)}>{wodName(x)}</button>)}
+          {(sorted.slice(0, 8).some((x) => x.id === w.id) ? sorted.slice(0, 8) : [w, ...sorted.slice(0, 7)]).map((x) => <button key={x.id} type="button" className="chip" style={{ whiteSpace: 'nowrap' }} aria-pressed={x.id === w.id} ref={x.id === w.id ? (el) => { el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } : undefined} onClick={() => go('share?id=' + x.id)}>{wodName(x)}</button>)}
         </div>
       )}
       <div className="seg" role="group" aria-label="만들 것">
