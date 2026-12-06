@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { db, exportBackup, importBackup } from './db';
 
 // 서버 없이 구글 로그인 + 구글 드라이브 '앱 전용 숨김 폴더(appDataFolder)'에 백업.
@@ -39,6 +40,7 @@ export const hasToken = () => !!cachedToken();
 export async function getToken(hint?: string, forcePick = false): Promise<string> {
   const c = forcePick ? null : cachedToken();
   if (c) return c;
+  if (Capacitor.isNativePlatform()) return nativeToken(forcePick);
   const g = await loadGis();
   return new Promise((res, rej) => {
     const client = g.accounts.oauth2.initTokenClient({
@@ -52,6 +54,22 @@ export async function getToken(hint?: string, forcePick = false): Promise<string
     });
     client.requestAccessToken({ prompt: forcePick ? 'select_account' : '', login_hint: hint });
   });
+}
+
+// 플레이 스토어 앱(Capacitor) 안: 구글이 웹뷰 로그인을 막아서 안드로이드 기본 구글 로그인을 씀
+let nativeInit: Promise<void> | null = null;
+async function nativeToken(forcePick: boolean): Promise<string> {
+  const { SocialLogin } = await import('@capgo/capacitor-social-login');
+  if (!nativeInit) nativeInit = SocialLogin.initialize({ google: { webClientId: GOOGLE_CLIENT_ID, mode: 'online' } }).catch((e) => { nativeInit = null; throw e; });
+  await nativeInit;
+  let r;
+  try { r = await SocialLogin.login({ provider: 'google', options: { scopes: ['https://www.googleapis.com/auth/drive.appdata'], forcePrompt: forcePick } }); }
+  catch { throw new Error('구글 로그인이 취소됐거나 실패했어요.'); }
+  const res = r.result as { accessToken?: { token: string } | null };
+  const token = res.accessToken?.token;
+  if (!token) throw new Error('구글 드라이브 권한을 허용해야 해요.');
+  try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token, exp: Date.now() + 3300 * 1000 })); } catch { /* ignore */ }
+  return token;
 }
 
 export function signOutGoogle() { try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } }

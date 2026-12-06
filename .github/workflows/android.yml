@@ -1,0 +1,41 @@
+# 안드로이드 앱(Capacitor) 빌드 확인 + 시험용 APK 만들기
+# PR이나 main에 올라오면 돌고, 결과 페이지의 Artifacts에서 zone5-debug-apk를 받아 폰에 설치해 볼 수 있음
+name: Android build
+
+on:
+  pull_request:
+    paths: ['src/**', 'android/**', 'public/**', 'package.json', 'package-lock.json', 'capacitor.config.ts', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['src/**', 'android/**', 'public/**', 'package.json', 'package-lock.json', 'capacitor.config.ts', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zone5-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
