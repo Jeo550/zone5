@@ -106,7 +106,7 @@ export function displayResult(format: string, result: string): string {
 }
 
 export function setsLabel(w: { sport: string; sets?: number }): string {
-  return w.sport === 'crossfit' && w.sets && w.sets > 1 ? ` · ${w.sets}세트` : '';
+  return w.sport === 'crossfit' && w.sets && w.sets > 1 ? ` · ${w.sets} Sets` : '';
 }
 
 export function musclesOf(w: Workout): Muscle[] {
@@ -171,8 +171,11 @@ export function fmtMinutes(min: number): string {
 export function moveName(mv: { key?: string; name: string }): string { return (mv.key && findMove(mv.key)?.en) || mv.name; }
 
 // 예전에 '데드리프트 1RM'처럼 한글 동작 이름으로 저장된 기록 이름도 영어로 보여 줌
+// 화면 표시용 형식 이름 (저장 값 '근력'은 그대로 두고 보여 줄 때만 영어로)
+export const fmtLabel = (f: string) => (f === '근력' ? 'Strength' : f);
+
 export function wodName(w: { name: string; format?: string; moves?: { key: string }[] }): string {
-  let n = w.name || w.format || '';
+  let n = w.name || (w.format ? fmtLabel(w.format) : '');
   for (const m of w.moves || []) { const d = findMove(m.key); if (d && d.ko && n.includes(d.ko)) n = n.replace(d.ko, d.en); }
   return n;
 }

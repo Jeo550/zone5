@@ -31,6 +31,12 @@ function openInChrome() {
   location.href = `intent://${u}#Intent;scheme=https;package=com.android.chrome;end`;
 }
 
+// 홈 안내 카드는 한 번에 하나만: 설치 카드가 보일 상태인지 (설치 안 됨 + 이번에 닫지 않음)
+export function installCardWanted(): boolean {
+  try { if (sessionStorage.getItem('zone5-install-hide') === '1') return false; } catch { /* ignore */ }
+  return !isStandalone();
+}
+
 export function InstallCard() {
   const [, force] = useState(0);
   const [hidden, setHidden] = useState(() => { try { return sessionStorage.getItem('zone5-install-hide') === '1'; } catch { return false; } });

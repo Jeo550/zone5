@@ -9,7 +9,7 @@ import { bestOne, groupLifts, type Lift } from '../lib/lifts';
 // 크로스핏에서 자주 재는 1RM 동작 (기록이 없어도 목록에 보여요)
 const PRESET = ['back-squat', 'front-squat', 'deadlift', 'clean', 'clean-jerk', 'snatch', 'bench-press', 'strict-press', 'push-press', 'push-jerk', 'power-clean', 'power-snatch', 'overhead-squat', 'thruster'];
 const RMS = [1, 3, 5, 0];
-const rmLabel = (r: number) => (r ? `${r}RM` : '세트 최고');
+const rmLabel = (r: number) => (r ? `${r}RM` : 'Best Set');
 export function LiftSection({ ws }: { ws: Workout[] }) {
   const lifts = groupLifts(ws);
   const [open, setOpen] = useState<string | null>(null);
@@ -89,7 +89,7 @@ function LiftDetail({ k, name, lift }: { k: string; name: string; lift?: Lift })
     };
     await db.workouts.add(w);
     setKg(''); setSaving(false); setTab(rm);
-    toast(pr ? `새 ${rm}RM PR이에요! 🔥` : '저장했어요');
+    toast(pr ? `새 ${rm}RM PR이에요!` : '저장했어요');
   };
 
   return (

@@ -23,17 +23,17 @@ const OPTS: { k: Opt; label: string }[] = [
 
 type Tpl = 'bottom' | 'center' | 'split' | 'band' | 'poster' | 'minimal' | 'receipt' | 'stamp' | 'vertical' | 'frame' | 'splits';
 const TPLS: { k: Tpl; label: string; hint: string }[] = [
-  { k: 'bottom', label: '기본', hint: '아래에 WOD와 기록' },
-  { k: 'poster', label: '포스터', hint: '화면을 넘치는 거대한 숫자' },
-  { k: 'receipt', label: '영수증', hint: '동작·무게를 줄마다, 맨 아래 합계' },
+  { k: 'bottom', label: 'Basic', hint: '아래에 WOD와 기록' },
+  { k: 'poster', label: 'Poster', hint: '화면을 넘치는 거대한 숫자' },
+  { k: 'receipt', label: 'Receipt', hint: '동작·무게를 줄마다, 맨 아래 합계' },
   // 하이록스 보류(2026-12-01)로 구간 그래프는 목록에서 뺌 → 일반 템플릿은 딱 10개 (그리는 코드는 남겨 둠)
-  { k: 'minimal', label: '미니멀', hint: '얇은 선과 작은 글씨' },
-  { k: 'stamp', label: '스탬프', hint: '둥근 도장 안에 기록' },
-  { k: 'vertical', label: '세로', hint: '기록을 세로로 길게' },
-  { k: 'frame', label: '프레임', hint: '테두리 안 잡지 표지처럼' },
-  { k: 'center', label: '센터', hint: '가운데 크게' },
-  { k: 'split', label: '스플릿', hint: '위에 이름, 아래에 기록' },
-  { k: 'band', label: '밴드', hint: '아래 버건디 띠' }
+  { k: 'minimal', label: 'Minimal', hint: '얇은 선과 작은 글씨' },
+  { k: 'stamp', label: 'Stamp', hint: '둥근 도장 안에 기록' },
+  { k: 'vertical', label: 'Vertical', hint: '기록을 세로로 길게' },
+  { k: 'frame', label: 'Frame', hint: '테두리 안 잡지 표지처럼' },
+  { k: 'center', label: 'Center', hint: '가운데 크게' },
+  { k: 'split', label: 'Split', hint: '위에 이름, 아래에 기록' },
+  { k: 'band', label: 'Band', hint: '아래 버건디 띠' }
 ];
 // 로고·날짜를 템플릿이 직접 그리는 것들
 const OWN_HEADER: Tpl[] = ['poster', 'minimal', 'receipt', 'frame', 'stamp'];
@@ -42,7 +42,7 @@ const SG = (px: number, wt = 500) => `${wt} ${Math.round(px)}px "Space Grotesk",
 interface Meta { level?: string; prev?: string; cmp?: string }
 type Ratio = '9:16' | '4:5' | '1:1';
 const RATIOS: { k: Ratio; label: string; h: number }[] = [
-  { k: '9:16', label: '스토리 9:16', h: 1920 }, { k: '4:5', label: '피드 4:5', h: 1350 }, { k: '1:1', label: '정사각 1:1', h: 1080 }
+  { k: '9:16', label: 'Story 9:16', h: 1920 }, { k: '4:5', label: 'Feed 4:5', h: 1350 }, { k: '1:1', label: 'Square 1:1', h: 1080 }
 ];
 type Color = 'white' | 'burgundy' | 'black';
 const COLORS: { k: Color; label: string; sw: string }[] = [
@@ -729,7 +729,7 @@ export function Share({ id }: { id: number }) {
   useEffect(() => () => { if (saveUrl) URL.revokeObjectURL(saveUrl); }, [saveUrl]);
 
   if (!ws) return <main className="screen" />;
-  if (!w) return <main className="screen"><h1 className="h1">공유</h1><div className="empty">공유할 기록이 아직 없어요.<a href="#/record" className="btn btn-primary" style={{ width: '100%' }}>운동 기록하기</a></div></main>;
+  if (!w) return <main className="screen"><h1 className="h1">Share Card</h1><div className="empty">공유할 기록이 아직 없어요.<a href="#/record" className="btn btn-primary" style={{ width: '100%' }}>운동 기록하기</a></div></main>;
 
   const checker = 'repeating-conic-gradient(#1c1c1c 0% 25%, #111 0% 50%) 0 0 / 20px 20px';
 
@@ -797,9 +797,9 @@ export function Share({ id }: { id: number }) {
       ) : (
         <>
           <div className="grid3">
-            <button type="button" className="btn" onClick={() => camRef.current?.click()}>사진 찍기</button>
-            <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{img ? '사진 바꾸기' : '갤러리'}</button>
-            <button type="button" className="btn" disabled={!img} onClick={() => { setImg(null); resetPhoto(); }}>사진 빼기</button>
+            <button type="button" className="btn" onClick={() => camRef.current?.click()}>Camera</button>
+            <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{img ? 'Change Photo' : 'Gallery'}</button>
+            <button type="button" className="btn" disabled={!img} onClick={() => { setImg(null); resetPhoto(); }}>Remove</button>
           </div>
           {img && (
             <section className="col" style={{ gap: 10 }}>
@@ -843,16 +843,16 @@ export function Share({ id }: { id: number }) {
       </section>}
       {sticker ? (
         <>
-          <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={copySticker}>스티커 복사</button>
+          <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={copySticker}>Copy Sticker</button>
           <div className="grid2">
             <button type="button" className="btn" onClick={() => download()}>Save Image</button>
-            <button type="button" className="btn" onClick={share}>다른 앱으로</button>
+            <button type="button" className="btn" onClick={share}>Other Apps</button>
           </div>
         </>
       ) : (
         <>
-          <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={share}>인스타에 공유하기</button>
-          <button type="button" className="btn btn-ghost" onClick={() => download()}>이미지로 저장</button>
+          <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={share}>Share to Instagram</button>
+          <button type="button" className="btn btn-ghost" onClick={() => download()}>Save Image</button>
         </>
       )}
       {saveUrl && (

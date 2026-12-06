@@ -1,6 +1,6 @@
 import { db, type Plan, type Workout } from '../lib/db';
 import { useMemo, useState } from 'react';
-import { InstallCard } from '../Install';
+import { InstallCard, installCardWanted } from '../Install';
 import { levels, saveSeenLevels, seenLevels } from '../lib/level';
 import { LevelUp, XpBar } from '../Level';
 import { FEATURES } from '../lib/features';
@@ -10,7 +10,7 @@ import { TitleBadge, markSeen, seenTitles } from './Titles';
 import { useLive, useSession, go } from '../App';
 import { lastBackup, runBackup } from './Settings';
 import { googleReady, lastGoogleBackup } from '../lib/google';
-import { addDays, moveText, wodName, setsLabel, feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
+import { addDays, moveText, wodName, fmtLabel, setsLabel, feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
 
 export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void }) {
   return (
@@ -19,7 +19,7 @@ export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void })
       {w.photos?.length ? <img src={w.photos[0]} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} /> : null}
       <span className="col" style={{ flex: 1, gap: 0, minWidth: 0 }}>
         <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{wodName(w)}</span>
-        <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {w.format}{setsLabel(w)}{w.rx ? ' · Rx' : ' · 스케일'}{w.team && w.team > 1 ? ' · 2인 팀' : ''}{w.capMin && w.format === 'For Time' ? ` · 캡 ${w.capMin}분` : ''}</span>
+        <span className="small muted">{w.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {fmtLabel(w.format)}{setsLabel(w)}{w.rx ? ' · Rx' : ' · Scaled'}{w.team && w.team > 1 ? ' · Team of 2' : ''}{w.capMin && w.format === 'For Time' ? ` · Cap ${w.capMin} min` : ''}</span>
         {w.best?.length ? <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span className="display" style={{ letterSpacing: 1 }}>NEW BEST</span> · {w.best.map((b) => `${b.name} ${b.lb}lb`).join(', ')}</span> : null}
       </span>
       {w.pr && <span className="pr">PR</span>}
@@ -56,6 +56,10 @@ export function Home() {
   const lastOf = (s: 'crossfit' | 'hyrox') => sorted.find((w) => w.sport === s);
   const lastCf = lastOf('crossfit'), lastHx = lastOf('hyrox');
 
+  const backupDue = ws.length >= 3 && Date.now() - Math.max(lb, lastGoogleBackup()) > 7 * 86400000 && !(profile.googleSub && Date.now() - lastGoogleBackup() < 7 * 86400000);
+  const googleDue = googleReady() && !profile.googleSub && ws.length >= 1;
+  const notice = backupDue ? 'backup' : installCardWanted() ? 'install' : googleDue ? 'google' : null;
+
   return (
     <main className="screen">
       <div className="between">
@@ -70,7 +74,8 @@ export function Home() {
         <p className="logo" style={{ margin: 0, fontSize: 26 }}>ZONE<b>5</b></p>
       </div>
 
-      <InstallCard />
+      {/* 안내 카드는 한 번에 하나만 (2026-12-06 Jay): 백업 때가 됐으면 백업, 아니면 앱 설치, 아니면 구글 연결 */}
+      {notice === 'install' && <InstallCard />}
 
       {ws.length > 0 && (FEATURES.levels || FEATURES.missions) && (() => {
         const { earned } = earnedTitles(ws, profile), seen = seenTitles(profile.id!);
@@ -108,14 +113,14 @@ export function Home() {
       })()}
       {up.length > 0 && <LevelUp items={up} onClose={closeUp} />}
 
-      {googleReady() && !profile.googleSub && ws.length >= 1 && (
+      {notice === 'google' && (
         <a href="#/settings" className="card between" style={{ border: '1px solid var(--line2)', textDecoration: 'none' }}>
           <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>구글 계정 연결하기</span><span className="small muted">자동 백업 + PIN을 잊어도 찾을 수 있어요</span></span>
           <span className="muted">›</span>
         </a>
       )}
 
-      {ws.length >= 3 && Date.now() - Math.max(lb, lastGoogleBackup()) > 7 * 86400000 && !(profile.googleSub && Date.now() - lastGoogleBackup() < 7 * 86400000) && (
+      {notice === 'backup' && (
         <div className="card between" style={{ border: '1px solid var(--line2)' }}>
           <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>이번 주 백업할 때예요</span><span className="small muted">iCloud나 구글 드라이브에 저장해 두세요</span></span>
           <button type="button" className="btn btn-light" style={{ minHeight: 40 }} onClick={async () => { if ((await runBackup()) !== 'cancelled') { setLb(Date.now()); toast('백업했어요'); } }}>백업</button>
@@ -123,14 +128,14 @@ export function Home() {
       )}
 
       <section className="col" style={{ gap: 8 }}>
-        <div className="between"><h2 className="h2">Today's WOD</h2><a href="#/record?pre=1" className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>+ 미리 넣기</a></div>
+        <div className="between"><h2 className="h2">Today's WOD</h2><a href="#/record?pre=1" className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>+ Plan</a></div>
         {plans.length === 0
           ? <a href="#/record?pre=1" className="card between" style={{ border: '1px dashed var(--line2)', textDecoration: 'none' }}><span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>Add Today's WOD</span><span className="small muted">운동 끝나고 결과만 넣으면 돼요</span></span><span className="muted">›</span></a>
           : [...plans].sort((a, b) => a.date.localeCompare(b.date)).map((p) => (
             <div key={p.id} className="card-accent col" style={{ gap: 8 }}>
               <div className="between" style={{ alignItems: 'flex-start' }}>
                 <a href={'#/record?pre=1&plan=' + p.id} className="col" style={{ gap: 2, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
-                  <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{p.date === t ? '오늘' : p.date === addDays(t, 1) ? '내일' : labelDate(p.date)} · {p.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {p.format}{setsLabel(p)}{p.capMin ? ` · ${p.format === 'AMRAP' ? '' : '캡 '}${p.capMin}분` : ''}</span>
+                  <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{p.date === t ? 'Today' : p.date === addDays(t, 1) ? 'Tomorrow' : labelDate(p.date)} · {p.sport === 'crossfit' ? 'CrossFit' : 'HYROX'} · {fmtLabel(p.format)}{setsLabel(p)}{p.capMin ? ` · ${p.format === 'AMRAP' ? '' : 'Cap '}${p.capMin} min` : ''}</span>
                   <span className="big-num" style={{ fontSize: 46, fontWeight: 300, margin: '4px 0 2px', overflowWrap: 'anywhere' }}>{p.name}</span>
                   {p.moves.length > 0 && <span className="small muted">{p.moves.slice(0, 4).map(moveText).join(' / ')}{p.moves.length > 4 ? ` 외 ${p.moves.length - 4}개` : ''}</span>}
                 </a>
@@ -155,18 +160,18 @@ export function Home() {
         {([['crossfit', 'CROSSFIT', lastCf], ['hyrox', 'HYROX', lastHx]] as const).filter(([s]) => FEATURES.hyrox || s === 'crossfit').map(([s, label, last]) => (
           <button key={s} type="button" className="card" onClick={() => go(s)} style={{ border: '1px solid var(--line2)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 120 }}>
             <span className="display" style={{ fontSize: 30, fontWeight: 300 }}>{label}</span>
-            <span className="small muted" style={{ marginTop: 'auto' }}>{last ? '최근 · ' + (last.name || last.format) : '아직 기록 없음'}</span>
-            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{s === 'crossfit' ? '벤치마크 · 타이머 ›' : '목표 페이스 · 스톱워치 ›'}</span>
+            <span className="small muted" style={{ marginTop: 'auto' }}>{last ? 'Last · ' + wodName(last) : 'No workouts yet'}</span>
+            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{s === 'crossfit' ? 'Benchmarks · Timer ›' : '목표 페이스 · 스톱워치 ›'}</span>
           </button>
         ))}
       </div>
 
       <section className="col" style={{ gap: 10 }}>
-        <div className="between"><h2 className="h2">이번 주</h2>{FEATURES.hyrox && <span className="small muted">CrossFit {cf} · HYROX {hx}</span>}</div>
+        <div className="between"><h2 className="h2">THIS WEEK</h2>{FEATURES.hyrox && <span className="small muted">CrossFit {cf} · HYROX {hx}</span>}</div>
         <div className="grid3">
-          <div className="stat"><span>운동</span><span>{week.length}</span></div>
-          <div className="stat"><span>시간</span><span>{fmtMinutes(mins)}</span></div>
-          <div className="stat"><span>연속</span><span>{st}일</span></div>
+          <div className="stat"><span>WODS</span><span>{week.length}</span></div>
+          <div className="stat"><span>TIME</span><span>{fmtMinutes(mins)}</span></div>
+          <div className="stat"><span>STREAK</span><span>{st}<small style={{ fontSize: '0.4em', marginLeft: 4, letterSpacing: 1 }}>{st === 1 ? 'DAY' : 'DAYS'}</small></span></div>
         </div>
         <div aria-hidden="true"><div className="ticks major" /><div className="ticks" /></div>
       </section>
