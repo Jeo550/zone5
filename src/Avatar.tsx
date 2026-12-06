@@ -2,7 +2,7 @@ import type { Profile } from './lib/db';
 
 /** 프로필 사진(없으면 이름 첫 글자) */
 export function Avatar({ p, size = 52 }: { p: Profile; size?: number }) {
-  const box: React.CSSProperties = { width: size, height: size, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(size * 0.38), fontWeight: 700 };
+  const box: React.CSSProperties = { width: size, height: size, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', background: '#222', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(size * 0.38), fontWeight: 600 };
   return p.avatar
     ? <img src={p.avatar} alt="" style={{ ...box, objectFit: 'cover' }} />
     : <span style={box} aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>;

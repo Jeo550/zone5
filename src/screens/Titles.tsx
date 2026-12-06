@@ -20,7 +20,7 @@ export function TitleBadge({ t, size = 'm' }: { t: Title; size?: 's' | 'm' }) {
     p: { border: '1px solid var(--accent-line)', color: 'var(--text)', background: 'var(--accent-bg)' },
     l: { border: '1px solid var(--accent)', color: 'var(--text)', background: 'var(--accent)' }
   };
-  return <span style={{ ...st[t.tier], borderRadius: 999, padding: size === 's' ? '1px 8px' : '3px 10px', fontSize: size === 's' ? 11 : 13, fontWeight: 800, whiteSpace: 'nowrap', display: 'inline-block' }}>{t.name}</span>;
+  return <span style={{ ...st[t.tier], borderRadius: 999, padding: size === 's' ? '1px 8px' : '3px 10px', fontSize: size === 's' ? 11 : 13, fontWeight: 600, whiteSpace: 'nowrap', display: 'inline-block' }}>{t.name}</span>;
 }
 
 const PERIOD_NAME: Record<Period, string> = { week: '이번 주', month: '이번 달', season: '이번 시즌' };
@@ -37,11 +37,11 @@ export function MissionList({ p, ws, sport }: { p: Period; ws: Workout[]; sport:
       <div className="between"><h2 className="h2">{PERIOD_NAME[p]} {ko} 미션</h2><span className="small muted">{done}/{ms.length} · {left}일 남음</span></div>
       {ms.map((m: Mission) => (
         <div key={m.id} className="col" style={{ gap: 4 }}>
-          <div className="between"><span className="small" style={{ fontWeight: 700, textDecoration: m.done ? 'line-through' : 'none', color: m.done ? 'var(--muted)' : 'var(--text)' }}>{m.done ? '✓ ' : ''}{m.text}</span><span className="num small muted">{m.cur}/{m.goal}</span></div>
+          <div className="between"><span className="small" style={{ fontWeight: 600, textDecoration: m.done ? 'line-through' : 'none', color: m.done ? 'var(--muted)' : 'var(--text)' }}>{m.done ? '✓ ' : ''}{m.text}</span><span className="num small muted">{m.cur}/{m.goal}</span></div>
           <span style={{ height: 4, background: 'var(--line)', borderRadius: 2, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: (m.cur / m.goal) * 100 + '%', background: m.done ? 'var(--text2)' : 'var(--accent-line)' }} /></span>
         </div>
       ))}
-      {done === ms.length && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>모두 클리어! 보너스 XP를 받았어요.</span>}
+      {done === ms.length && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>모두 클리어! 보너스 XP를 받았어요.</span>}
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function Titles() {
               return (
                 <button key={t.id} type="button" className="toggle-row" style={{ minHeight: 56, alignItems: 'center', opacity: got ? 1 : 0.55 }} aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}>
                   <span className="col" style={{ gap: 3, flex: 1, minWidth: 0, textAlign: 'left' }}>
-                    <span className="row" style={{ gap: 6 }}>{hideIt ? <span style={{ fontWeight: 800, color: 'var(--muted)' }}>???</span> : <TitleBadge t={t} />}{isNew && <span className="pr">NEW</span>}{profile.title === t.id && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>착용 중</span>}</span>
+                    <span className="row" style={{ gap: 6 }}>{hideIt ? <span style={{ fontWeight: 600, color: 'var(--muted)' }}>???</span> : <TitleBadge t={t} />}{isNew && <span className="pr">NEW</span>}{profile.title === t.id && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>착용 중</span>}</span>
                     <span className="small muted" style={{ fontSize: 12 }}>{hideIt ? '히든 수식어. 조건은 얻으면 공개돼요' : t.desc}{pr ? ` · ${pr[0].toLocaleString('ko-KR')}/${pr[1].toLocaleString('ko-KR')}` : ''}</span>
                     {pr && <span style={{ height: 3, background: 'var(--line)', borderRadius: 2, overflow: 'hidden', width: '100%' }}><span style={{ display: 'block', height: '100%', width: Math.min(100, (pr[0] / pr[1]) * 100) + '%', background: 'var(--text2)' }} /></span>}
                   </span>

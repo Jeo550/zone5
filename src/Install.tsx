@@ -65,7 +65,7 @@ export function InstallCard() {
   return (
     <div className="card col" style={{ gap: 8, border: '1px solid var(--line2)' }}>
       <div className="between">
-        <span style={{ fontWeight: 700 }}>{title}</span>
+        <span style={{ fontWeight: 600 }}>{title}</span>
         <button type="button" className="btn-ghost btn" style={{ minHeight: 32, padding: '0 4px' }} aria-label="닫기" onClick={hide}>✕</button>
       </div>
       <span className="small muted" style={{ lineHeight: 1.5 }}>{body}</span>

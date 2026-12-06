@@ -788,7 +788,7 @@ export function Share({ id }: { id: number }) {
               <span style={{ width: 76, aspectRatio: sticker ? '4 / 5' : `${W} / ${H}`, borderRadius: 8, overflow: 'hidden', background: '#111', border: tplNow === t.k ? '2px solid var(--text)' : '1px solid var(--line2)', boxSizing: 'border-box', display: 'block' }}>
                 {thumbs[t.k] && <img src={thumbs[t.k]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
               </span>
-              <span style={{ fontSize: 12, fontWeight: 700 }}>{t.label}</span>
+              <span style={{ fontSize: 12, fontWeight: 600 }}>{t.label}</span>
             </button>
           ))}
         </div>

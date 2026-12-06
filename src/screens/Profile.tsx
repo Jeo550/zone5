@@ -74,7 +74,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
     return (
       <div className="screen" style={{ alignItems: 'center', gap: 24, paddingTop: 80 }}>
         <Logo size={40} />
-        <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{step === 'pin' ? 'PIN 4자리를 정해 주세요' : '한 번 더 입력해 주세요'}</p>
+        <p style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{step === 'pin' ? 'PIN 4자리를 정해 주세요' : '한 번 더 입력해 주세요'}</p>
         <Dots n={pin.length} />
         {err && <p className="small" style={{ margin: 0, color: 'var(--accent-text)' }}>{err}</p>}
         <PinPad onDigit={digit} onDelete={() => setPin(pin.slice(0, -1))} />
@@ -91,7 +91,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
         <h1 className="h1" style={{ fontSize: 22 }}>프로필 만들기</h1>
         <p className="small muted" style={{ margin: 0 }}>가입 없이 이 폰 안에만 저장돼요.</p>
       </div>
-      <label className="label">닉네임<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: Jay" autoComplete="nickname" required style={{ fontWeight: 700, fontSize: 17 }} /></label>
+      <label className="label">닉네임<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: Jay" autoComplete="nickname" required style={{ fontWeight: 600, fontSize: 17 }} /></label>
       <label className="label">소속 박스 (선택)<input value={box} onChange={(e) => setBox(e.target.value)} placeholder="예: 크로스핏 OO" /></label>
       <div className="grid2">
         <div className="label">성별 (무게 기준)
@@ -104,7 +104,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
       </div>
       <label className="label">출생연도 (선택, 같은 나이대 평균과 비교할 때 써요)<input inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" className="num" /></label>
       <button type="button" className="toggle-row card" style={{ padding: '0 14px', border: '1px solid var(--line2)' }} aria-pressed={lock} onClick={() => setLock(!lock)}>
-        <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 700 }}>PIN으로 잠그기</span><span className="small muted">다른 사람이 내 기록을 못 열게</span></span>
+        <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>PIN으로 잠그기</span><span className="small muted">다른 사람이 내 기록을 못 열게</span></span>
         <span className={'box' + (lock ? ' on' : '')} aria-hidden="true">{lock && '✓'}</span>
       </button>
       {err && <p className="small" style={{ margin: 0, color: 'var(--accent-text)' }}>{err}</p>}
@@ -186,7 +186,7 @@ export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { p
       <Logo size={40} />
       <div className="col" style={{ alignItems: 'center', gap: 6 }}>
         <Avatar p={profile} size={64} />
-        <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{profile.name}</p>
+        <p style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{profile.name}</p>
         {linked && mode === 'enter' && <p className="small muted" style={{ margin: 0 }}>{maskEmail(profile.googleEmail)}</p>}
         <p className="small muted" style={{ margin: 0 }}>{mode === 'enter' ? 'PIN 4자리를 입력하세요' : mode === 'new1' ? '새 PIN 4자리를 정해 주세요' : '한 번 더 입력해 주세요'}</p>
       </div>

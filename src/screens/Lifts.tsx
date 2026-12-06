@@ -36,12 +36,12 @@ export function LiftSection({ ws }: { ws: Workout[] }) {
             <div key={k} style={{ borderBottom: '1px solid var(--line)' }}>
               <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : k)} style={{ width: '100%', background: 'transparent', border: 'none', padding: '12px 16px', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, minHeight: 56 }}>
                 <span className="col" style={{ gap: 0, flex: 1, minWidth: 0 }}>
-                  <span style={{ fontWeight: 900 }}>{name}</span>
+                  <span style={{ fontWeight: 600 }}>{name}</span>
                   <span className="small muted">{l ? `${l.recs.length}번 기록${up ? ` · 처음보다 +${up}lb` : ''}` : '기록 없음 · 눌러서 추가'}</span>
                 </span>
                 <span className="col" style={{ gap: 0, alignItems: 'flex-end' }}>
                   <span className="num" style={{ fontSize: 20, color: b ? 'var(--text)' : 'var(--faint)' }}>{b ? <>{b.v}<span style={{ fontSize: 12, color: 'var(--muted)' }}>lb</span></> : '—'}</span>
-                  {b && <span style={{ fontSize: 11, color: b.est ? 'var(--muted)' : 'var(--accent-text)', fontWeight: 700 }}>{b.est ? '추정 1RM' : '1RM'}</span>}
+                  {b && <span style={{ fontSize: 11, color: b.est ? 'var(--muted)' : 'var(--accent-text)', fontWeight: 600 }}>{b.est ? '추정 1RM' : '1RM'}</span>}
                 </span>
               </button>
               {isOpen && <LiftDetail k={k} name={name} lift={l} />}
@@ -124,7 +124,7 @@ function LiftDetail({ k, name, lift }: { k: string; name: string; lift?: Lift })
       )}
 
       <div className="card-accent col" style={{ gap: 10 }}>
-        <span style={{ fontWeight: 900 }}>새 기록 넣기</span>
+        <span style={{ fontWeight: 600 }}>새 기록 넣기</span>
         <div className="chips" role="group" aria-label="몇 RM">
           {[1, 3, 5].map((r) => <button key={r} type="button" className="chip" aria-pressed={rm === r} onClick={() => setRm(r)}>{r}RM</button>)}
         </div>

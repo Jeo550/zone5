@@ -57,8 +57,8 @@ export function AthleteCard() {
   return (
     <section className="col" style={{ gap: 12 }}>
       <div className="card col" style={{ gap: 6, border: '1px solid var(--accent-border)', background: 'var(--accent-bg)' }}>
-        <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700 }}>ATHLETE TYPE</span>
-        <span className="col" style={{ gap: 2 }}><span style={{ fontSize: 26, fontWeight: 900, lineHeight: 1.2 }}>{a.type.name}</span><span className="display" style={{ fontSize: 15, color: 'var(--muted)', letterSpacing: 1 }}>{a.type.en.toUpperCase()}</span></span>
+        <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>ATHLETE TYPE</span>
+        <span className="col" style={{ gap: 2 }}><span style={{ fontSize: 26, fontWeight: 600, lineHeight: 1.2 }}>{a.type.name}</span><span className="display" style={{ fontSize: 15, color: 'var(--muted)', letterSpacing: 1 }}>{a.type.en.toUpperCase()}</span></span>
         <span className="small" style={{ color: 'var(--text2)', lineHeight: 1.5 }}>{a.type.desc}</span>
         {a.tags.length > 0 && <div className="chips" style={{ marginTop: 4 }}>{a.tags.map((t) => <span key={t} className="tag">#{t}</span>)}</div>}
       </div>
@@ -71,7 +71,7 @@ export function AthleteCard() {
         <div className="col" style={{ gap: 0 }}>
           {GROUPS.map((g) => (
             <div key={g.name} className="col" style={{ gap: 0 }}>
-              {!few && <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 8 }}>{g.name}</span>}
+              {!few && <span className="small muted" style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1, marginTop: 8 }}>{g.name}</span>}
               {a.domains.filter((x) => g.axes.includes(x.d)).map((x) => (
                 <button key={x.d} type="button" className="toggle-row" aria-expanded={sel === x.d} onClick={() => setSel(sel === x.d ? null : x.d)} style={{ minHeight: big ? 64 : 44 }}>
                   <span className="col" style={{ gap: 0, width: big ? 118 : 104, alignItems: 'flex-start' }}>
@@ -133,8 +133,8 @@ function CompareCard({ ws }: { ws: Workout[] }) {
         return (
           <div key={m.key} className="col" style={{ gap: 0 }}>
             <div className="between">
-              <span className="small" style={{ fontWeight: 700 }}>{m.name}</span>
-              {beat !== null ? <span className="small" style={{ fontWeight: 700, color: good ? 'var(--text)' : 'var(--accent-text)' }}>상위 {Math.max(1, 100 - beat)}%</span> : <span className="small muted">기록 없음</span>}
+              <span className="small" style={{ fontWeight: 600 }}>{m.name}</span>
+              {beat !== null ? <span className="small" style={{ fontWeight: 600, color: good ? 'var(--text)' : 'var(--accent-text)' }}>상위 {Math.max(1, 100 - beat)}%</span> : <span className="small muted">기록 없음</span>}
             </div>
             <DistBar m={m} q={q} mine={mine} />
             <div className="between small muted" style={{ fontSize: 11 }}>
@@ -160,19 +160,19 @@ function AxisDetail({ ws, cur, gender }: { ws: Workout[]; cur: { d: Domain; scor
   const d = cur.d;
   return (
     <div className="col" style={{ gap: 10, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
-      <div className="between"><span className="display" style={{ fontSize: 24, letterSpacing: 0.5 }}>{axisName(d)}</span><span className="num" style={{ fontSize: 24, color: 'var(--accent-text)', fontWeight: 800 }}>{cur.score ?? '—'}</span></div>
+      <div className="between"><span className="display" style={{ fontSize: 24, letterSpacing: 0.5 }}>{axisName(d)}</span><span className="num" style={{ fontSize: 24, color: 'var(--accent-text)', fontWeight: 600 }}>{cur.score ?? '—'}</span></div>
       <span className="small muted" style={{ marginTop: -8 }}>{DOMAIN_DESC[d]}</span>
       {(d === 'STRENGTH' || d === 'OLYMPIC') && <LoadDetail ws={ws} items={cur.items} />}
       {(d === 'PULL' || d === 'PUSH' || d === 'GYMNASTICS') && <SkillDetail ws={ws} d={d} />}
       {(d === 'SPRINT' || d === 'ENDURANCE') && <CardioDetail ws={ws} d={d} gender={gender} />}
       {cur.items.length > 0 && (
         <div className="col" style={{ gap: 6 }}>
-          <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1 }}>SCORE</span>
+          <span className="small muted" style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1 }}>SCORE</span>
           {cur.items.map((it, i) => {
             const weak = i === cur.items.length - 1 && cur.items.length > 1;
             return (
               <div key={it.key} className="col" style={{ gap: 3 }}>
-                <div className="between"><span className="small" style={{ fontWeight: 700 }}>{it.name}{i === 0 && cur.items.length > 1 && <span className="tag" style={{ marginLeft: 6 }}>센 동작</span>}{weak && <span className="pr" style={{ marginLeft: 6 }}>약한 동작</span>}</span><span className="num small">{it.score}</span></div>
+                <div className="between"><span className="small" style={{ fontWeight: 600 }}>{it.name}{i === 0 && cur.items.length > 1 && <span className="tag" style={{ marginLeft: 6 }}>센 동작</span>}{weak && <span className="pr" style={{ marginLeft: 6 }}>약한 동작</span>}</span><span className="num small">{it.score}</span></div>
                 <span style={{ height: 4, background: 'var(--line)', borderRadius: 2, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: it.score + '%', background: weak ? 'var(--accent-line)' : 'var(--text2)' }} /></span>
                 <span className="small muted" style={{ fontSize: 11 }}>{it.note}</span>
               </div>
@@ -233,12 +233,12 @@ function SkillDetail({ ws, d }: { ws: Workout[]; d: 'PULL' | 'PUSH' | 'GYMNASTIC
   const md = (x: string) => `${Number(x.slice(5, 7))}.${Number(x.slice(8))}`;
   return (
     <div className="col" style={{ gap: 10 }}>
-      <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1 }}>SKILL LADDER</span>
+      <span className="small muted" style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1 }}>SKILL LADDER</span>
       {shown.map(({ l, st }) => {
         const topI = st.map((s) => !!s.first).lastIndexOf(true);
         return (
           <div key={l.id} className="col" style={{ gap: 4 }}>
-            {shown.length > 1 && <span className="small" style={{ fontWeight: 700, color: 'var(--text2)' }}>{l.title}</span>}
+            {shown.length > 1 && <span className="small" style={{ fontWeight: 600, color: 'var(--text2)' }}>{l.title}</span>}
             {st.map((s, i) => (
               <div key={s.rung.name} className="between" style={{ padding: '7px 10px', borderRadius: 8, background: i === topI ? 'var(--accent)' : 'var(--card)', color: s.first ? 'var(--text)' : 'var(--muted)' }}>
                 <span className="row" style={{ gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 5, border: '2px solid ' + (s.first ? 'var(--text)' : 'var(--line2)'), background: s.first ? 'var(--text)' : 'transparent' }} /><span className="small" style={{ fontWeight: s.first ? 700 : 500 }}>{s.rung.name}</span></span>
@@ -249,7 +249,7 @@ function SkillDetail({ ws, d }: { ws: Workout[]; d: 'PULL' | 'PUSH' | 'GYMNASTIC
         );
       })}
       <span className="small muted" style={{ fontSize: 11, lineHeight: 1.5 }}>Rx로 저장한 와드에 들어간 동작으로 자동으로 채워져요.</span>
-      <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 4 }}>REPS PER WOD</span>
+      <span className="small muted" style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1, marginTop: 4 }}>REPS PER WOD</span>
       {key ? <>
         <Chips opts={keys.map((x) => ({ id: x, label: (findMove(x)?.en || x).toUpperCase() }))} on={key} set={setK} />
         <BarChart bars={bars} unit="reps" />
@@ -289,18 +289,18 @@ function CardioDetail({ ws, d, gender }: { ws: Workout[]; d: 'SPRINT' | 'ENDURAN
         <div className="between"><span><b className="num" style={{ fontSize: 22 }}>{fmt(cal ? Math.max(...pts.map((p) => p.v)) : Math.min(...pts.map((p) => p.v)))}</b><span className="muted small"> {unit} 최고</span></span><span className="small muted">PACE</span></div>
         <PaceChart pts={pts} fmt={fmt} lower={!cal} unit={unit} height={160} />
         {pts.length === 1 && <span className="small muted">한 번 더 기록하면 선이 그려져요.</span>}
-        <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 4 }}>BEST BY DISTANCE</span>
+        <span className="small muted" style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1, marginTop: 4 }}>BEST BY DISTANCE</span>
         <div className="col" style={{ gap: 0 }}>
           {bests.map((e) => (
             <div key={e.w.id + ':' + e.amount + ':' + (e.set || 0)} className="between" style={{ minHeight: 38, borderBottom: '1px solid var(--line)' }}>
               <span className="small">{m.label} {e.w.capMin ? `${e.w.capMin}분` : amountText(e)}</span>
-              <span className="num" style={{ fontWeight: 800 }}>{e.w.capMin ? amountText(e) : mmss(e.sec)}</span>
+              <span className="num" style={{ fontWeight: 600 }}>{e.w.capMin ? amountText(e) : mmss(e.sec)}</span>
             </div>
           ))}
         </div>
       </> : <span className="small muted">{m.label} 페이스는 CARDIO 형식 기록에서 나와요. 섞인 와드 속 {m.label}는 거리만 더해요.</span>}
       {vol.length > 0 && <>
-        <span className="small muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 4 }}>MONTHLY {volCal ? 'CAL' : 'DISTANCE'}</span>
+        <span className="small muted" style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1, marginTop: 4 }}>MONTHLY {volCal ? 'CAL' : 'DISTANCE'}</span>
         <BarChart bars={vol.map((v) => ({ label: `${Number(v.month.slice(5))}월`, v: volCal ? v.cal : Math.round(v.km * 10) / 10 }))} unit={volCal ? 'cal' : 'km'} />
       </>}
     </div>
@@ -315,14 +315,14 @@ function OneRmCard({ ws }: { ws: Workout[] }) {
   const hint = (k: string) => ws.some((w) => w.format !== '근력' && w.date >= lastOne(k) && retests(ws, w).some((r) => r.key === k));
   return (
     <div className="card col" style={{ gap: 8 }}>
-      <div className="between"><h2 className="h2">1RM</h2><button type="button" className="small" style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', fontWeight: 700 }} onClick={() => go('crossfit')}>기록하기 ›</button></div>
+      <div className="between"><h2 className="h2">1RM</h2><button type="button" className="small" style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', fontWeight: 600 }} onClick={() => go('crossfit')}>기록하기 ›</button></div>
       {lifts.length === 0 ? <span className="small muted">아직 1RM 기록이 없어요. 크로스핏 화면의 1RM · 무게 기록에서 넣어 보세요.</span> : (
         <div className="col" style={{ gap: 0 }}>
           {lifts.map(({ l, b }) => (
             <div key={l.key} className="between" style={{ minHeight: 44, borderBottom: '1px solid var(--line)' }}>
               <span className="col" style={{ gap: 0 }}>
-                <span style={{ fontWeight: 700 }}>{findMove(l.key)?.en || l.name}</span>
-                {!b!.est && hint(l.key) && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 700, fontSize: 11 }}>1RM이 늘었을 것 같아요. 다시 재보세요</span>}
+                <span style={{ fontWeight: 600 }}>{findMove(l.key)?.en || l.name}</span>
+                {!b!.est && hint(l.key) && <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600, fontSize: 11 }}>1RM이 늘었을 것 같아요. 다시 재보세요</span>}
               </span>
               <span className="num"><b style={{ fontSize: 20 }}>{b!.v}</b><span className="muted" style={{ fontSize: 12 }}>lb{b!.est ? ' 추정' : ''}</span></span>
             </div>
