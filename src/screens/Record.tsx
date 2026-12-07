@@ -150,7 +150,10 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   const nq = name.trim().toLowerCase();
   const nameSugg = nameFocus && nq ? names.filter((w) => w.name.toLowerCase().includes(nq) && w.name !== name).slice(0, 4) : [];
   const benchSugg = nameFocus && nq && sport === 'crossfit' ? BENCHMARKS.filter((b) => b.name.toLowerCase().startsWith(nq) && b.name !== name && !nameSugg.some((w) => w.name.toLowerCase() === b.name.toLowerCase())).slice(0, 4) : [];
+  const [benchOpen, setBenchOpen] = useState(false);
+  const benchBest = (n: string) => all.filter((w) => w.sport === 'crossfit' && w.name.trim().toLowerCase() === n.toLowerCase() && w.result).reduce<Workout | undefined>((b, w) => (!b || isBetter(w.format, w.result, b.result) ? w : b), undefined);
   const pickBench = (b: Bench) => {
+    setBenchOpen(false);
     setName(b.name); setFormat(b.format); setSets(b.sets || 1); setSport('crossfit'); setRm(0); setTeam(1);
     setMoves(benchMoves(b, profile.gender)); setNameFocus(false);
   };
@@ -284,7 +287,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
   return (
     <main className="screen">
       <div className="between">
-        <span className="row" style={{ gap: 10, minWidth: 0 }}><h1 className="h1" style={{ whiteSpace: 'nowrap', fontSize: 24 }}>{editId ? 'Edit Workout' : again ? 'RUN IT BACK'  : pre ? "Plan Today's WOD" : 'Log Workout'}</h1>{!editId && !pre && <a href="#/timer" className="tag" style={{ textDecoration: 'none', color: 'var(--text2)' }}>Timer</a>}</span>
+        <span className="row" style={{ gap: 10, minWidth: 0 }}><h1 className="h1" style={{ whiteSpace: 'nowrap', fontSize: 24 }}>{editId ? 'Edit Workout' : again ? 'RUN IT BACK'  : pre ? "Plan Today's WOD" : 'Log Workout'}</h1>{!editId && !pre && FEATURES.timer && <a href="#/timer" className="tag" style={{ textDecoration: 'none', color: 'var(--text2)' }}>Timer</a>}</span>
         <label className="small muted" style={{ position: 'relative', whiteSpace: 'nowrap', flexShrink: 0 }}>
           {labelDate(day)} ▾
           <input type="date" value={day} max={pre ? undefined : today()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="날짜" style={{ position: 'absolute', inset: 0, opacity: 0, minHeight: 0 }} />
@@ -340,7 +343,21 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       )}
 
       <div className="col" style={{ gap: 6 }}>
-        <label className="label">WOD 이름<input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={isCardio ? cardioName : sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 600 }} /></label>
+        <div className="between"><span className="label" style={{ margin: 0 }}>WOD 이름</span>{sport === 'crossfit' && <button type="button" className="small" aria-expanded={benchOpen} onClick={() => setBenchOpen(!benchOpen)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', fontWeight: 600 }}>{benchOpen ? 'Close' : 'Benchmarks ›'}</button>}</div>
+        {benchOpen && (
+          <div className="card" style={{ padding: 0, maxHeight: 360, overflowY: 'auto' }}>
+            {BENCHMARKS.map((b) => { const best = benchBest(b.name); return (
+              <button key={b.name} type="button" onClick={() => pickBench(b)} style={{ width: '100%', background: 'transparent', border: 'none', borderBottom: '1px solid var(--line)', padding: '12px 16px', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}>
+                <span className="col" style={{ gap: 0, flex: 1, minWidth: 0 }}>
+                  <span style={{ fontWeight: 600 }}>{b.name} <span className="tag" style={{ marginLeft: 4 }}>{b.kind === 'Hero' ? 'Hero' : 'Girl'}</span></span>
+                  <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.desc}</span>
+                </span>
+                <span className="num" style={{ fontSize: 16, color: best ? 'var(--text)' : 'var(--faint)' }}>{best ? displayResult(best.format, best.result) : '—'}</span>
+              </button>
+            ); })}
+          </div>
+        )}
+        <label className="label" aria-label="WOD 이름"><input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={isCardio ? cardioName : sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 600 }} /></label>
         {(nameSugg.length > 0 || benchSugg.length > 0) && (
           <div className="suggest">
             {benchSugg.map((b) => <button key={b.name} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickBench(b)}><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{b.name}</b><span className="small muted">{b.desc}</span></span><span className="tag">벤치마크</span></button>)}
@@ -396,14 +413,14 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       )}
 
       {pre ? null : <>
-      {!editId && format !== '근력' && !isCardio && (
+      {FEATURES.timer && !editId && format !== '근력' && !isCardio && (
         <div className="grid2">
           <button type="button" className="btn" aria-pressed={!timerMode} style={!timerMode ? { borderColor: 'var(--text)' } : undefined} onClick={() => setTimerMode(false)}>기록만 입력</button>
           <button type="button" className="btn" aria-pressed={timerMode} style={timerMode ? { borderColor: 'var(--accent-line)', color: 'var(--accent-text)' } : undefined} onClick={() => setTimerMode(true)}>혼자 수행 (타이머)</button>
         </div>
       )}
 
-      {timerMode && !editId && format !== '근력' && !isCardio ? (
+      {FEATURES.timer && timerMode && !editId && format !== '근력' && !isCardio ? (
         <div className="card-accent col" style={{ gap: 10 }}>
           <span className="small">이 WOD에 맞춰 타이머를 세팅해요. {format === 'For Time' ? (capMin ? `타임캡 ${capMin}분.` : '타임캡 없음.') : format === 'AMRAP' ? `${capMin || 12}분 AMRAP.` : format === 'EMOM' ? `${every || 1}분마다 ${sets}라운드.` : `20초 운동 · 10초 휴식 × ${sets > 1 ? sets : 8}.`} 끝나면 이 화면으로 돌아와 결과가 채워져요.</span>
           <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={startTimer}>타이머 시작</button>

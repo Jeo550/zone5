@@ -37,9 +37,9 @@ export function CrossFit() {
       </div>
       {FEATURES.levels && <LevelCard s={lv.sports.find((x) => x.id === 'crossfit')!} />}
       {FEATURES.missions && <MissionList p="week" ws={all} sport="crossfit" />}
-      <div className="grid2">
+      <div className={FEATURES.timer ? 'grid2' : 'col'}>
         <a href="#/record?s=crossfit" className="btn btn-primary">+ Add</a>
-        <a href="#/timer" className="btn">Timer</a>
+        {FEATURES.timer && <a href="#/timer" className="btn">Timer</a>}
       </div>
 
       <section className="col" style={{ gap: 8 }}>
