@@ -54,7 +54,7 @@ export function Home() {
   const fb = feedbackFor(ws);
   const st = streak(ws);
   const lastOf = (s: 'crossfit' | 'hyrox') => sorted.find((w) => w.sport === s);
-  const lastCf = lastOf('crossfit'), lastHx = lastOf('hyrox');
+  const lastHx = lastOf('hyrox');
 
   const backupDue = ws.length >= 3 && Date.now() - Math.max(lb, lastGoogleBackup()) > 7 * 86400000 && !(profile.googleSub && Date.now() - lastGoogleBackup() < 7 * 86400000);
   const googleDue = googleReady() && !profile.googleSub && ws.length >= 1;
@@ -156,15 +156,16 @@ export function Home() {
         </div>
       ))}
 
-      <div className={FEATURES.hyrox ? 'grid2' : 'col'}>
-        {([['crossfit', 'CROSSFIT', lastCf], ['hyrox', 'HYROX', lastHx]] as const).filter(([s]) => FEATURES.hyrox || s === 'crossfit').map(([s, label, last]) => (
+      {/* 2026-12-07 Jay: 홈의 CROSSFIT 카드 삭제(벤치마크는 기록 화면 WOD 이름 옆 Benchmarks에서 고름). 하이록스 카드는 보류 스위치 그대로 */}
+      {FEATURES.hyrox && <div className="col">
+        {([['hyrox', 'HYROX', lastHx]] as const).map(([s, label, last]) => (
           <button key={s} type="button" className="card" onClick={() => go(s)} style={{ border: '1px solid var(--line2)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10, minHeight: 120 }}>
             <span className="display" style={{ fontSize: 30, fontWeight: 300 }}>{label}</span>
             <span className="small muted" style={{ marginTop: 'auto' }}>{last ? 'Last · ' + wodName(last) : 'No workouts yet'}</span>
-            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{s === 'crossfit' ? 'Benchmarks · Timer ›' : '목표 페이스 · 스톱워치 ›'}</span>
+            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>목표 페이스 · 스톱워치 ›</span>
           </button>
         ))}
-      </div>
+      </div>}
 
       <section className="col" style={{ gap: 10 }}>
         <div className="between"><h2 className="h2">THIS WEEK</h2>{FEATURES.hyrox && <span className="small muted">CrossFit {cf} · HYROX {hx}</span>}</div>

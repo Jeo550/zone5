@@ -5,4 +5,5 @@
 // 2026-12-01 Jay: 안 쓴 근육 알려주는 기능 보류 → unusedMuscles 끔("OO을 N일째 안 썼어요" 피드백, 코드는 남김).
 // 2026-12-02 Jay: 능력치는 STRENGTH·OLYMPIC·GYMNASTICS·심폐지구력 4개 → splitGym 끔(PULL+PUSH를 GYMNASTICS로 합침),
 //   splitCardio 끔(SPRINT를 ENDURANCE에 합쳐 심폐지구력 한 축으로). 다시 6축으로 하려면 둘 다 true.
-export const FEATURES = { levels: false, missions: false, hyrox: false, averages: false, titles: false, unusedMuscles: false, splitGym: false, splitCardio: false };
+// 2026-12-07 Jay: 타이머 "일단 빼자" → timer 끔(타이머 화면·코드는 남김, 들어가는 버튼만 숨김).
+export const FEATURES = { timer: false, levels: false, missions: false, hyrox: false, averages: false, titles: false, unusedMuscles: false, splitGym: false, splitCardio: false };
