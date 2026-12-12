@@ -58,7 +58,7 @@ export function AthleteCard() {
     <section className="col" style={{ gap: 12 }}>
       <div className="card col" style={{ gap: 6, border: '1px solid var(--accent-border)', background: 'var(--accent-bg)' }}>
         <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>ATHLETE TYPE</span>
-        <span className="col" style={{ gap: 2 }}><span style={{ fontSize: 26, fontWeight: 600, lineHeight: 1.2 }}>{a.type.name}</span><span className="display" style={{ fontSize: 15, color: 'var(--muted)', letterSpacing: 1 }}>{a.type.en.toUpperCase()}</span></span>
+        <span className="display" style={{ fontSize: 26, fontWeight: 600, lineHeight: 1.2, letterSpacing: 1 }}>{a.type.en.toUpperCase()}</span>
         <span className="small" style={{ color: 'var(--text2)', lineHeight: 1.5 }}>{a.type.desc}</span>
         {a.tags.length > 0 && <div className="chips" style={{ marginTop: 4 }}>{a.tags.map((t) => <span key={t} className="tag">#{t}</span>)}</div>}
       </div>
