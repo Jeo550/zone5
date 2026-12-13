@@ -40,7 +40,7 @@ export function History({ initial }: { initial?: string }) {
       </div>
 
       <section className="col" style={{ gap: 10 }}>
-        <div className="between"><h2 className="h2">{labelDate(sel)}</h2>{sel <= t && <a href={'#/record?d=' + sel} className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>+ 이날 기록 추가</a>}</div>
+        <div className="between"><h2 className="h2">{labelDate(sel)}</h2>{sel <= t && <a href={'#/record?d=' + sel} className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>+ Add Workout</a>}</div>
         {list.length === 0 ? <div className="empty">이날은 기록이 없어요.</div> : list.map((w) => (
           <button key={w.id} type="button" className="card" onClick={() => go('workout?id=' + w.id)} style={{ display: 'flex', gap: 14, alignItems: 'center', textAlign: 'left', padding: w.photos?.length ? 12 : 18 }}>
             {w.photos?.length ? (

@@ -6,7 +6,7 @@ import { db, type Workout as W } from '../lib/db';
 import { useLive, useSession, go } from '../App';
 import { Splits } from './Hyrox';
 import { addPhotos, MAX_PHOTOS, savePhoto } from '../lib/photos';
-import { compareText, displayResult, isBetter, labelDate, moveName, musclesOf, sameWod, wodName } from '../lib/util';
+import { compareText, displayResult, isBetter, labelDate, moveName, musclesOf, sameWod, wodName, tagLabel } from '../lib/util';
 import { CARDIO } from '../lib/cardio';
 
 const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -145,10 +145,10 @@ export function Workout({ id, saved }: { id: number; saved?: boolean }) {
       {(w.tags.length > 0 || w.good || w.bad || w.next) && (
         <section className="col" style={{ gap: 8 }}>
           <h2 className="h2">Notes</h2>
-          {w.tags.length > 0 && <div className="chips">{w.tags.map((tg) => <span key={tg} className="tag">{tg}</span>)}</div>}
-          {w.good && <p className="small" style={{ margin: 0 }}><b>잘한 점</b> <span className="muted">{w.good}</span></p>}
-          {w.bad && <p className="small" style={{ margin: 0 }}><b>아쉬운 점</b> <span className="muted">{w.bad}</span></p>}
-          {w.next && <p className="small" style={{ margin: 0 }}><b style={{ color: 'var(--accent-text)' }}>다음엔</b> <span className="muted">{w.next}</span></p>}
+          {w.tags.length > 0 && <div className="chips">{w.tags.map((tg) => <span key={tg} className="tag">{tagLabel(tg)}</span>)}</div>}
+          {w.good && <p className="small" style={{ margin: 0 }}><b>Went Well</b> <span className="muted">{w.good}</span></p>}
+          {w.bad && <p className="small" style={{ margin: 0 }}><b>To Improve</b> <span className="muted">{w.bad}</span></p>}
+          {w.next && <p className="small" style={{ margin: 0 }}><b style={{ color: 'var(--accent-text)' }}>Next Time</b> <span className="muted">{w.next}</span></p>}
         </section>
       )}
 
