@@ -111,7 +111,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
             <span className="small muted">{pick ? '▴' : '▾'}</span>
           </button>
           )}
-          <span className="small muted">{[profile.box, profile.gender === 'm' ? '남' : '여', profile.weight ? profile.weight + 'kg' : '', profile.birthYear ? (new Date().getFullYear() - profile.birthYear) + '세' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
+          <span className="small muted">{[profile.box, profile.gender === 'm' ? 'Male' : 'Female', profile.weight ? profile.weight + 'kg' : '', profile.birthYear ? (new Date().getFullYear() - profile.birthYear) + '세' : ''].filter(Boolean).join(' · ')} · 기록 {count}개</span>
         </span>
         <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setEdit(!edit)}>{edit ? 'Close' : 'Edit'}</button>
       </div>
@@ -130,15 +130,15 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
 
       {edit && (
         <div className="card col" style={{ gap: 12 }}>
-          <label className="label">닉네임<input value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label className="label">소속 박스<input value={box} onChange={(e) => setBox(e.target.value)} /></label>
+          <label className="label">Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="label">Box<input value={box} onChange={(e) => setBox(e.target.value)} /></label>
           <div className="grid2">
-            <div className="label">성별<div className="seg" role="group" aria-label="성별"><button type="button" aria-pressed={gender === 'm'} onClick={() => setGender('m')}>남</button><button type="button" aria-pressed={gender === 'f'} onClick={() => setGender('f')}>여</button></div></div>
-            <label className="label">체중 kg<input className="num" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
+            <div className="label">Gender<div className="seg" role="group" aria-label="성별"><button type="button" aria-pressed={gender === 'm'} onClick={() => setGender('m')}>Male</button><button type="button" aria-pressed={gender === 'f'} onClick={() => setGender('f')}>Female</button></div></div>
+            <label className="label">Bodyweight (kg)<input className="num" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
           </div>
-          <label className="label">출생연도<input className="num" inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" /></label>
+          <label className="label">Birth Year<input className="num" inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" /></label>
           <label className="label">{profile.pinHash ? '새 PIN (바꿀 때만)' : 'PIN 4자리 설정'}<input className="num" inputMode="numeric" maxLength={4} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="••••" /></label>
-          {profile.avatar && <button type="button" className="btn" onClick={() => setAvatar()}>프로필 사진 빼기</button>}
+          {profile.avatar && <button type="button" className="btn" onClick={() => setAvatar()}>Remove Photo</button>}
           <button type="button" className="btn btn-light" onClick={saveProfile}>Save</button>
           {profile.pinHash && <button type="button" className="btn btn-ghost" onClick={removePin}>PIN 잠금 끄기</button>}
         </div>
@@ -163,10 +163,10 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
                 <span className="small muted">마지막 구글 백업: {glb ? new Date(glb).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '아직 안 함'} · 기록을 저장하면 자동으로 백업돼요</span>
               </div>
               <div className="grid2">
-                <button type="button" className="btn btn-primary" disabled={gBusy} onClick={gBackup}>지금 백업</button>
+                <button type="button" className="btn btn-primary" disabled={gBusy} onClick={gBackup}>Back Up Now</button>
                 <button type="button" className="btn" disabled={gBusy} onClick={gRestore}>구글에서 불러오기</button>
               </div>
-              <button type="button" className="btn btn-ghost" onClick={gUnlink}>연결 끊기</button>
+              <button type="button" className="btn btn-ghost" onClick={gUnlink}>Disconnect</button>
             </>
           ) : (
             <>
@@ -191,8 +191,8 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
         {profiles.filter((p) => p.id !== profile.id).map((p) => (
           <button key={p.id} type="button" className="toggle-row" onClick={() => onSwitch(p.id!)}><span>{p.name}</span><span className="small muted">바꾸기 ›</span></button>
         ))}
-        <button type="button" className="toggle-row" onClick={onNewProfile}><span>+ 새 프로필 만들기</span><span className="small muted">›</span></button>
-        <button type="button" className="toggle-row" style={{ color: 'var(--accent-text)' }} onClick={deleteProfile}><span>이 프로필 지우기</span><span /></button>
+        <button type="button" className="toggle-row" onClick={onNewProfile}><span>+ New Profile</span><span className="small muted">›</span></button>
+        <button type="button" className="toggle-row" style={{ color: 'var(--accent-text)' }} onClick={deleteProfile}><span>Delete Profile</span><span /></button>
       </section>
       <p className="small muted" style={{ textAlign: 'center', margin: 0 }}>ZONE5 · 서버 없이 이 폰에만 저장돼요 · <a href="./privacy.html" target="_blank" rel="noopener" style={{ color: 'inherit' }}>Privacy</a></p>
     </main>

@@ -115,7 +115,7 @@ export function Home() {
 
       {notice === 'google' && (
         <a href="#/settings" className="card between" style={{ border: '1px solid var(--line2)', textDecoration: 'none' }}>
-          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>구글 계정 연결하기</span><span className="small muted">자동 백업 + PIN을 잊어도 찾을 수 있어요</span></span>
+          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>Connect Google</span><span className="small muted">자동 백업 + PIN을 잊어도 찾을 수 있어요</span></span>
           <span className="muted">›</span>
         </a>
       )}
@@ -123,7 +123,7 @@ export function Home() {
       {notice === 'backup' && (
         <div className="card between" style={{ border: '1px solid var(--line2)' }}>
           <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>이번 주 백업할 때예요</span><span className="small muted">iCloud나 구글 드라이브에 저장해 두세요</span></span>
-          <button type="button" className="btn btn-light" style={{ minHeight: 40 }} onClick={async () => { if ((await runBackup()) !== 'cancelled') { setLb(Date.now()); toast('백업했어요'); } }}>백업</button>
+          <button type="button" className="btn btn-light" style={{ minHeight: 40 }} onClick={async () => { if ((await runBackup()) !== 'cancelled') { setLb(Date.now()); toast('백업했어요'); } }}>Back Up Now</button>
         </div>
       )}
 
