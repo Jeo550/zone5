@@ -1,3 +1,4 @@
+import { Logo } from '../Logo';
 import { db, type Plan, type Workout } from '../lib/db';
 import { useMemo, useState } from 'react';
 import { InstallCard, installCardWanted } from '../Install';
@@ -71,7 +72,7 @@ export function Home() {
           {FEATURES.titles && titleById(profile.title) && <span><TitleBadge t={titleById(profile.title)!} size="s" /></span>}
         </div>
         </a>
-        <p className="logo" style={{ margin: 0, fontSize: 26 }}>ZONE<b>5</b></p>
+        <Logo h={14} />
       </div>
 
       {/* 안내 카드는 한 번에 하나만 (2026-12-06 Jay): 백업 때가 됐으면 백업, 아니면 앱 설치, 아니면 구글 연결 */}

@@ -1,5 +1,6 @@
 // PHOTO 모드: 사진을 꽉 채우고 그 위에 와드 기록 숫자를 흰 굵은 이탤릭으로 얹는 공유 카드.
 // 레이아웃 프리셋 10개로 숫자 위치만 바꾼다. Z5 로고는 어떤 레이아웃에서도 항상 들어감 (2026-12-01 Jay).
+import { artWidth, drawArt, MARK } from '../lib/logo';
 import type { Workout } from '../lib/db';
 import { displayResult, moveName, wodName } from '../lib/util';
 import { drawBlock, fitBlock, minHeight, wodLines } from '../lib/wodblock';
@@ -179,16 +180,15 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
     return headH();
   };
 
-  // Z5 로고 (5만 버건디), 필요하면 세로로
-  const LG = 7 * U;
+  // Z5 마크, 필요하면 세로로
+  const LG = 12 * U;
   const logo = (x: number, y: number, align: Align = 'left', vertical = false, size = LG) => {
-    ctx.font = `italic 900 ${Math.round(size)}px Archivo`; ctx.textAlign = 'left';
-    const zw = ctx.measureText('Z').width, fw = ctx.measureText('5').width, tw = zw + fw;
+    const h = size * 0.74, tw = artWidth(MARK, h);
+    ctx.textAlign = 'left';
     ctx.save();
     if (vertical) { ctx.translate(x, y); ctx.rotate(Math.PI / 2); x = 0; y = 0; }
     const left = align === 'left' ? x : align === 'right' ? x - tw : x - tw / 2;
-    ctx.fillStyle = OFF; ctx.fillText('Z', left, y + size * 0.74);
-    ctx.fillStyle = BURG_TEXT; ctx.fillText('5', left + zw, y + size * 0.74);
+    drawArt(ctx, MARK, left, y, h, { white: '#fff', grey: '#B4B8BB', red: BURG_TEXT });
     ctx.restore();
     return tw;
   };
@@ -252,9 +252,7 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
       drawStat(stats[1], 'mini', L, B - h1, 'left');
       const hy = B - h1 - 4 * U - headH();
       drawHead(L, hy, 'left');
-      ctx.font = `italic 900 ${Math.round(8 * U)}px Archivo`;
-      const lw = ctx.measureText('Z5').width;
-      logo(R, B - lw, 'left', true, 8 * U);
+      logo(R, B - artWidth(MARK, LG * 0.74), 'left', true);
       wod(L, T + topH + WG, hy - WG, 'left', W - 2 * P - 12 * U);
       break;
     }

@@ -3,6 +3,7 @@ import { levels } from '../lib/level';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, type Workout } from '../lib/db';
 import { useLive, useSession, go } from '../App';
+import { artWidth, drawArt, WORD } from '../lib/logo';
 import { drawOverlay, PRESET_COUNT, PRESET_ICONS } from './overlay';
 import { drawBlock, fitBlock, fitOne, minHeight, wodLines, wrapLine, type Block } from '../lib/wodblock';
 import { compareText, displayResult, labelDate, moveName, wodName, moveText, musclesOf, sameWod, streak } from '../lib/util';
@@ -10,6 +11,7 @@ import { compareText, displayResult, labelDate, moveName, wodName, moveText, mus
 const W = 1080;
 const OFF = '#EDEBE7';
 const BURGUNDY = '#7A1F2B';
+const LOGO_H = 0.68; // 로고 글자 높이 (크기 값 대비)
 const BURG_TEXT = '#B8394A'; // 글씨로 쓸 땐 어두운 사진에서도 보이게 조금 밝게
 const INK = '#0B0B0B';
 const hasHangul = (s: string) => /[가-힣ㄱ-ㅎ]/.test(s);
@@ -118,16 +120,12 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
   const dateTxt = w.date.replace(/-/g, '.');
   const own = OWN_HEADER.includes(tpl);
   const logoAt = (x: number, y: number, px: number, color = fg) => {
-    ctx.save(); ctx.translate(x, y); ctx.transform(1, 0, -0.176, 1, 0, 0);
-    ctx.font = `400 ${Math.round(px)}px Anton`; ctx.textAlign = 'left'; ctx.fillStyle = color;
-    ctx.fillText('ZONE', 0, 0); const zw = ctx.measureText('ZONE').width;
-    ctx.fillStyle = look.color === 'burgundy' ? OFF : look.color === 'black' ? BURGUNDY : BURG_TEXT; ctx.fillText('5', zw, 0);
-    ctx.restore(); ctx.fillStyle = fg;
-    return ctx.measureText('ZONE5').width;
+    const five = look.color === 'burgundy' ? OFF : look.color === 'black' ? BURGUNDY : BURG_TEXT;
+    drawArt(ctx, WORD, x, y - px * LOGO_H, px * LOGO_H, { white: color, grey: color, red: five });
   };
   ctx.fillStyle = fg; ctx.textBaseline = 'alphabetic';
 
-  if (o.logo && !own) logoAt(X, M, 56 * ks); // 로고처럼 10도 기울임
+  if (o.logo && !own) logoAt(X, M, 56 * ks);
   if (o.date && !own) {
     ctx.font = SG(36 * ks, 700); ctx.textAlign = 'right';
     ctx.fillText(dateTxt, W - X, M - 4); ctx.textAlign = 'left';
@@ -197,7 +195,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
     spaced(5 * ks); ctx.font = SG(28 * ks); ctx.globalAlpha = 0.8;
     if (o.date) ctx.fillText(dateTxt, X, yb);
     ctx.globalAlpha = 1; spaced(0);
-    if (o.logo) { ctx.font = `400 ${Math.round(34 * ks)}px Anton`; const lw = ctx.measureText('ZONE5').width; logoAt(W - X - lw, yb, 34 * ks); }
+    if (o.logo) { const lw = artWidth(WORD, 34 * ks * LOGO_H); logoAt(W - X - lw, yb, 34 * ks); }
     const l1 = yb - 50 * ks;
     ctx.fillRect(X, l1, maxW, 2);
     let rpx = fit(ctx, res, maxW, 190 * k, 70);
@@ -279,7 +277,7 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
       y += 50 * ks; ctx.font = SG(24 * ks); ctx.globalAlpha = 0.75;
       if (meta.prev) ctx.fillText(`지난 기록 ${meta.prev}${meta.cmp ? '  ·  ' + meta.cmp : ''}`, L, y);
       ctx.globalAlpha = 1;
-      if (o.logo) { ctx.font = `400 ${Math.round(30 * ks)}px Anton`; const lw = ctx.measureText('ZONE5').width; logoAt(R - lw, y, 30 * ks); }
+      if (o.logo) { const lw = artWidth(WORD, 30 * ks * LOGO_H); logoAt(R - lw, y, 30 * ks); }
     }
     return;
   }
@@ -491,11 +489,8 @@ function stickerize(work: HTMLCanvasElement, view: HTMLCanvasElement, logo: bool
   const { fg } = PALETTE[color];
   c.textBaseline = 'alphabetic'; c.fillStyle = fg;
   if (logo) {
-    c.save(); c.translate(pad, head + 6); c.transform(1, 0, -0.176, 1, 0, 0);
-    c.font = '400 52px Anton'; c.fillText('ZONE', 0, 0);
-    const zw = c.measureText('ZONE').width;
-    c.fillStyle = color === 'burgundy' ? OFF : BURGUNDY; c.fillText('5', zw, 0);
-    c.restore(); c.fillStyle = fg;
+    drawArt(c, WORD, pad, head + 6 - 36, 36, { white: fg, grey: fg, red: color === 'burgundy' ? OFF : BURGUNDY });
+    c.fillStyle = fg;
   }
   if (date) { c.font = '700 34px "Space Grotesk", "Noto Sans KR"'; c.textAlign = 'right'; c.fillText(date, view.width - pad, head + 4); c.textAlign = 'left'; }
 }
