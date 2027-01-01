@@ -2,12 +2,9 @@ import { FEATURES } from '../lib/features';
 import { useRef, useState } from 'react';
 import { InstallCard } from '../Install';
 import { db, hashPin, importBackup, type Profile } from '../lib/db';
+import { Logo } from '../Logo';
 import { Avatar } from '../Avatar';
 import { driveRestore, getToken, googleReady, maskEmail, whoAmI } from '../lib/google';
-
-function Logo({ size }: { size: number }) {
-  return <p className="logo" style={{ margin: 0, fontSize: size, lineHeight: 0.9 }}>ZONE<b>5</b></p>;
-}
 
 function PinPad({ onDigit, onDelete }: { onDigit: (d: string) => void; onDelete: () => void }) {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
@@ -74,7 +71,7 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
   if (step !== 'form') {
     return (
       <div className="screen" style={{ alignItems: 'center', gap: 24, paddingTop: 80 }}>
-        <Logo size={40} />
+        <Logo h={56} mark />
         <p style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{step === 'pin' ? 'PIN 4자리를 정해 주세요' : '한 번 더 입력해 주세요'}</p>
         <Dots n={pin.length} />
         {err && <p className="small" style={{ margin: 0, color: 'var(--accent-text)' }}>{err}</p>}
@@ -86,7 +83,10 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
 
   return (
     <form className="screen" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 48px)', paddingBottom: 40 }} onSubmit={(e) => { e.preventDefault(); if (lock) setStep('pin'); else save(); }}>
-      <Logo size={64} />
+      <div className="col" style={{ gap: 18 }}>
+        <Logo h={96} mark />
+        <Logo h={24} />
+      </div>
       <InstallCard />
       <div className="col" style={{ gap: 4 }}>
         <h1 className="h1" style={{ fontSize: 22 }}>프로필 만들기</h1>
@@ -162,7 +162,7 @@ export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { p
   if (mode === 'forgot') {
     return (
       <div className="screen" style={{ gap: 16, paddingTop: 60 }}>
-        <Logo size={40} />
+        <Logo h={56} mark />
         <h1 className="h1" style={{ fontSize: 22 }}>Forgot PIN</h1>
         {linked ? (
           <>
@@ -184,7 +184,7 @@ export function LockScreen({ profiles, profile, onUnlock, onSwitch, onNew }: { p
 
   return (
     <div className="screen" style={{ alignItems: 'center', gap: 22, paddingTop: 70 }}>
-      <Logo size={40} />
+      <Logo h={56} mark />
       <div className="col" style={{ alignItems: 'center', gap: 6 }}>
         <Avatar p={profile} size={64} />
         <p style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{profile.name}</p>
