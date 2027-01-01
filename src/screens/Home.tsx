@@ -129,10 +129,11 @@ export function Home() {
       )}
 
       <section className="col" style={{ gap: 8 }}>
-        <div className="between"><h2 className="h2">Today's WOD</h2><a href="#/record?pre=1" className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>+ Plan</a></div>
-        {plans.length === 0
-          ? <a href="#/record?pre=1" className="card between" style={{ border: '1px dashed var(--line2)', textDecoration: 'none' }}><span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>Add Today's WOD</span><span className="small muted">운동 끝나고 결과만 넣으면 돼요</span></span><span className="muted">›</span></a>
-          : [...plans].sort((a, b) => a.date.localeCompare(b.date)).map((p) => (
+        {/* 2027-01-02 Jay: 빈 칸이 자리를 많이 먹어서 카드 대신 한 줄로. 줄 전체가 눌림 */}
+        <a href="#/record?pre=1" className="between" style={{ minHeight: 44, textDecoration: 'none', color: 'inherit', borderBottom: plans.length ? 'none' : '1px solid var(--line2)' }}>
+          <h2 className="h2">Today's WOD</h2><span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>+ Add</span>
+        </a>
+        {[...plans].sort((a, b) => a.date.localeCompare(b.date)).map((p) => (
             <div key={p.id} className="card-accent col" style={{ gap: 8 }}>
               <div className="between" style={{ alignItems: 'flex-start' }}>
                 <a href={'#/record?pre=1&plan=' + p.id} className="col" style={{ gap: 2, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
