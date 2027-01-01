@@ -13,7 +13,7 @@ import { moveName } from '../lib/util';
 import { CARDIO, MODALITIES, mmss } from '../lib/cardio';
 import { findMove } from '../lib/movements';
 import { addPhotos, MAX_PHOTOS } from '../lib/photos';
-import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel, fmtLabel } from '../lib/util';
+import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel, fmtLabel, tagLabel } from '../lib/util';
 
 const FORMATS = ['For Time', 'AMRAP', 'EMOM', 'Tabata', '근력', CARDIO];
 const DRAFT_KEY = 'zone5-record-draft';
@@ -276,7 +276,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
             <span className="small muted">{KIND[pending.kind].hint}{KIND[pending.kind].weight ? ' · 라운드마다 무게가 다르면 쉼표로 (95,115,135), 소수점도 돼요' : ''}</span>
             <div className={KIND[pending.kind].weight ? 'grid2' : ''}>
               <label className="label">{KIND[pending.kind].amountLabel}<input ref={amountRef} className="num" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={KIND[pending.kind].ph} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>
-              {KIND[pending.kind].weight && <label className="label">무게 lb<input className="num" inputMode="text" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="95 또는 95,115,135" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>}
+              {KIND[pending.kind].weight && <label className="label">Weight (lb)<input className="num" inputMode="text" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="95 또는 95,115,135" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMove(); } }} /></label>}
             </div>
             <button type="button" className="btn btn-light" onClick={addMove}>{editIdx !== null ? 'Save' : 'Add'}</button>
           </div>
@@ -298,7 +298,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       {planId && !pre && <div className="card-accent small" style={{ padding: '10px 14px' }}>미리 넣어 둔 와드예요. 결과만 넣고 저장하면 돼요.</div>}
       {waiting.length > 0 && (
         <div className="card-accent col" style={{ gap: 8 }}>
-          <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>넣어 둔 와드로 기록할까요?</span>
+          <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>Log your planned WOD?</span>
           {waiting.slice(0, 3).map((p) => (
             <button key={p.id} type="button" className="btn between" style={{ minHeight: 48, textAlign: 'left' }} onClick={() => loadPlan(p)}>
               <span className="col" style={{ gap: 0, minWidth: 0 }}><b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</b><span className="small muted">{labelDate(p.date)} · {p.format}{setsLabel(p)}</span></span>
@@ -322,7 +322,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       {sport === 'crossfit' && (
         <div className="between card" style={{ padding: '8px 8px 8px 16px' }}>
           <span className="col" style={{ gap: 0 }}>
-            <span style={{ fontWeight: 600 }}>{format === '근력' || isCardio ? '세트 수' : '세트 (라운드) 수'}</span>
+            <span style={{ fontWeight: 600 }}>{format === '근력' || isCardio ? 'Sets' : 'Rounds'}</span>
             <span className="small muted">{format === 'EMOM' ? '몇 분(라운드) 동안 했는지' : format === 'AMRAP' ? '같은 AMRAP을 몇 번 했는지' : format === '근력' ? '예: 5x5면 5' : isCardio ? '인터벌이면 세트 수, 한 번이면 1' : '예: 5 Rounds For Time이면 5'}</span>
           </span>
           <span className="row" style={{ gap: 4 }}>
@@ -336,14 +336,14 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
       {(format === 'For Time' || format === 'AMRAP' || format === 'EMOM') && (
         <div className="grid2">
           {format === 'EMOM'
-            ? <label className="label">간격<span className="row" style={{ gap: 6 }}><input className="num" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value.replace(/\D/g, ''))} placeholder="1" /><span className="small muted" style={{ whiteSpace: 'nowrap' }}>분마다</span></span></label>
-            : <label className="label">{format === 'AMRAP' ? 'AMRAP 시간 (분)' : '타임캡 (분, 선택)'}<input className="num" inputMode="numeric" value={capMin} onChange={(e) => setCapMin(e.target.value.replace(/\D/g, ''))} placeholder={format === 'AMRAP' ? '예: 20' : '예: 12'} /></label>}
+            ? <label className="label">Every<span className="row" style={{ gap: 6 }}><input className="num" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value.replace(/\D/g, ''))} placeholder="1" /><span className="small muted" style={{ whiteSpace: 'nowrap' }}>min</span></span></label>
+            : <label className="label">{format === 'AMRAP' ? 'AMRAP (min)' : 'Time Cap (min)'}<input className="num" inputMode="numeric" value={capMin} onChange={(e) => setCapMin(e.target.value.replace(/\D/g, ''))} placeholder={format === 'AMRAP' ? '예: 20' : '예: 12'} /></label>}
           <span />
         </div>
       )}
 
       <div className="col" style={{ gap: 6 }}>
-        <div className="between"><span className="label" style={{ margin: 0 }}>WOD 이름</span>{sport === 'crossfit' && <button type="button" className="small" aria-expanded={benchOpen} onClick={() => setBenchOpen(!benchOpen)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', fontWeight: 600 }}>{benchOpen ? 'Close' : 'Benchmarks ›'}</button>}</div>
+        <div className="between"><span className="label" style={{ margin: 0 }}>WOD Name</span>{sport === 'crossfit' && <button type="button" className="small" aria-expanded={benchOpen} onClick={() => setBenchOpen(!benchOpen)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', fontWeight: 600 }}>{benchOpen ? 'Close' : 'Benchmarks ›'}</button>}</div>
         {benchOpen && (
           <div className="card" style={{ padding: 0, maxHeight: 360, overflowY: 'auto' }}>
             {BENCHMARKS.map((b) => { const best = benchBest(b.name); return (
@@ -357,10 +357,10 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
             ); })}
           </div>
         )}
-        <label className="label" aria-label="WOD 이름"><input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={isCardio ? cardioName : sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 600 }} /></label>
+        <label className="label" aria-label="WOD Name"><input value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} placeholder={isCardio ? cardioName : sport === 'hyrox' ? '예: 하이록스 시뮬레이션' : '예: Fran, 오늘의 와드'} style={{ fontWeight: 600 }} /></label>
         {(nameSugg.length > 0 || benchSugg.length > 0) && (
           <div className="suggest">
-            {benchSugg.map((b) => <button key={b.name} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickBench(b)}><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{b.name}</b><span className="small muted">{b.desc}</span></span><span className="tag">벤치마크</span></button>)}
+            {benchSugg.map((b) => <button key={b.name} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickBench(b)}><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{b.name}</b><span className="small muted">{b.desc}</span></span><span className="tag">Benchmark</span></button>)}
             {nameSugg.map((w) => <button key={w.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pickWod(w)}><span style={{ fontWeight: 600 }}>{w.name}</span><span className="tag">내 WOD · {w.format}{setsLabel(w)}</span></button>)}
           </div>
         )}
@@ -369,8 +369,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
             <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>지난번 {last.name} · {labelDate(last.date)}</span>
             <span className="small">기록 {displayResult(last.format, last.result) || '-'}{best && best.result ? ` · 최고 ${displayResult(best.format, best.result)}` : ''}</span>
             {cmp && <span className="small" style={{ fontWeight: 600, color: cmp.good ? 'var(--text)' : 'var(--accent-text)' }}>지금 입력: {displayResult(format, finalResult)} · {cmp.text}</span>}
-            {last.next && <span className="small muted">다음엔: {last.next}</span>}
-            {!last.next && last.bad && <span className="small muted">아쉬운 점: {last.bad}</span>}
+            {last.next && <span className="small muted">Next Time: {last.next}</span>}
+            {!last.next && last.bad && <span className="small muted">To Improve: {last.bad}</span>}
           </div>
         )}
       </div>
@@ -380,7 +380,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         <h2 className="h2">Cardio</h2>
         <div className="chips" role="group" aria-label="종목">{MODALITIES.map((m) => <button key={m.id} type="button" className="chip" aria-pressed={cm.id === m.id} onClick={() => setCMod(m.id)}>{m.label}</button>)}</div>
         <div className="seg" role="group" aria-label="기준">{cModes.map(([id, l]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => setCMode(id)}>{l}</button>)}</div>
-        {mode === 'time' && cm.dist && cm.cal && <div className="seg" role="group" aria-label="결과 단위"><button type="button" aria-pressed={tUnit === 'dist'} onClick={() => setCUnit('dist')}>거리로 재기</button><button type="button" aria-pressed={tUnit === 'cal'} onClick={() => setCUnit('cal')}>칼로리로 재기</button></div>}
+        {mode === 'time' && cm.dist && cm.cal && <div className="seg" role="group" aria-label="결과 단위"><button type="button" aria-pressed={tUnit === 'dist'} onClick={() => setCUnit('dist')}>Distance</button><button type="button" aria-pressed={tUnit === 'cal'} onClick={() => setCUnit('cal')}>Calories</button></div>}
         <label className="label">{mode === 'time' ? '한 세트 시간 (분)' : mode === 'cal' ? '한 세트 칼로리' : '한 세트 거리 (m)'}<input className="num" inputMode="decimal" value={cAmt} onChange={(e) => setCAmt(e.target.value.replace(/[^\d.]/g, ''))} placeholder={mode === 'time' ? '예: 20' : mode === 'cal' ? '예: 20' : cm.id === 'run' ? '예: 400, 5000' : '예: 500, 2000'} style={{ fontSize: 20 }} /></label>
       </section>
       ) : (
@@ -434,13 +434,13 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
           </div>
         )}
         {format === 'For Time' && (
-          <div className="label">타임캡 안에
+          <div className="label">Result
             <div className="seg" role="group" aria-label="타임캡 결과"><button type="button" aria-pressed={!capped} onClick={() => setCapped(false)}>Finished</button><button type="button" aria-pressed={capped} onClick={() => setCapped(true)}>Time-capped</button></div>
           </div>
         )}
         {isCardio && splitSecs.length > 0 && (
           <div className="col" style={{ gap: 6 }}>
-            <span className="small muted">세트별 기록 (분:초)</span>
+            <span className="small muted">Splits (m:ss)</span>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 6 }}>
               {Array.from({ length: sets }, (_, i) => <input key={i} className="num" inputMode="text" aria-label={`${i + 1}세트 기록`} value={cSplits[i] || ''} placeholder={`${i + 1}세트`} onChange={(e) => { const a = [...cSplits]; a[i] = e.target.value; setCSplits(a); }} style={{ textAlign: 'center', padding: 0 }} />)}
             </div>
@@ -454,12 +454,12 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         )}
         <div className="grid2">
           {isCardio && splitSecs.length > 0 ? <span /> :
-          <label className="label">{isCardio ? (mode === 'time' ? (tUnit === 'cal' ? '총 칼로리' : '총 거리 (m)') : sets > 1 ? '총 시간' : '기록 시간') : capped && format === 'For Time' ? '캡까지 한 개수' : resultLabel(format)}<input className="num" value={result} onChange={(e) => setResult(e.target.value)} placeholder={isCardio ? (mode === 'time' ? (tUnit === 'cal' ? '예: 250' : '예: 5000') : '예: 1:45') : capped && format === 'For Time' ? '예: 135' : resultPlaceholder(format)} style={{ fontSize: 20 }} /></label>}
-          <label className="label">운동 시간 (분)<input className="num" inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value.replace(/[^\d]/g, ''))} placeholder="예: 60" /></label>
+          <label className="label">{isCardio ? (mode === 'time' ? (tUnit === 'cal' ? '총 칼로리' : '총 거리 (m)') : sets > 1 ? '총 시간' : 'Time') : capped && format === 'For Time' ? '캡까지 한 개수' : resultLabel(format)}<input className="num" value={result} onChange={(e) => setResult(e.target.value)} placeholder={isCardio ? (mode === 'time' ? (tUnit === 'cal' ? '예: 250' : '예: 5000') : '예: 1:45') : capped && format === 'For Time' ? '예: 135' : resultPlaceholder(format)} style={{ fontSize: 20 }} /></label>}
+          <label className="label">Duration (min)<input className="num" inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value.replace(/[^\d]/g, ''))} placeholder="예: 60" /></label>
         </div>
         {!isCardio && <div className="grid2">
           <div className="seg" role="group" aria-label="Rx 또는 스케일"><button type="button" aria-pressed={rx} onClick={() => setRx(true)}>Rx</button><button type="button" aria-pressed={!rx} onClick={() => setRx(false)}>Scaled</button></div>
-          <div className="seg" role="group" aria-label="개인 또는 팀"><button type="button" aria-pressed={team === 1} onClick={() => setTeam(1)}>개인</button><button type="button" aria-pressed={team === 2} onClick={() => setTeam(2)}>2인 팀</button></div>
+          <div className="seg" role="group" aria-label="개인 또는 팀"><button type="button" aria-pressed={team === 1} onClick={() => setTeam(1)}>Solo</button><button type="button" aria-pressed={team === 2} onClick={() => setTeam(2)} style={{ whiteSpace: 'nowrap', letterSpacing: 0, padding: '0 4px' }}>Team of 2</button></div>
         </div>}
       </section>
       )}
@@ -479,8 +479,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
           {photos.length < MAX_PHOTOS && (
             <div style={{ aspectRatio: '4 / 5', borderRadius: 14, border: '1px dashed var(--line3)', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', gap: 6, padding: 8 }}>
               <span className="eyebrow" style={{ textAlign: 'center', color: 'var(--text2)' }}>{photoBusy ? 'Loading' : 'Add Photo'}</span>
-              <button type="button" className="chip" disabled={photoBusy} onClick={() => camRef.current?.click()} style={{ minHeight: 34, padding: 0 }}>카메라</button>
-              <button type="button" className="chip" disabled={photoBusy} onClick={() => galRef.current?.click()} style={{ minHeight: 34, padding: 0 }}>갤러리</button>
+              <button type="button" className="chip" disabled={photoBusy} onClick={() => camRef.current?.click()} style={{ minHeight: 34, padding: 0 }}>Camera</button>
+              <button type="button" className="chip" disabled={photoBusy} onClick={() => galRef.current?.click()} style={{ minHeight: 34, padding: 0 }}>Gallery</button>
             </div>
           )}
         </div>
@@ -493,10 +493,10 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
 
       <section className="col" style={{ gap: 8 }}>
         <h2 className="h2">Feedback</h2>
-        <div className="chips">{TAGS.map((t) => <button key={t} type="button" className="chip" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>{t}</button>)}</div>
-        <label className="label">잘한 점<textarea value={good} onChange={(e) => setGood(e.target.value)} placeholder="예: Thruster 언브로큰 유지" /></label>
-        <label className="label">아쉬운 점<textarea value={bad} onChange={(e) => setBad(e.target.value)} placeholder="예: Pull-up 2라운드에서 끊김" /></label>
-        <label className="label">다음엔<textarea value={next} onChange={(e) => setNext(e.target.value)} placeholder="같은 WOD를 다시 하면 여기 적은 게 먼저 보여요" /></label>
+        <div className="chips">{TAGS.map((t) => <button key={t} type="button" className="chip" aria-pressed={tags.includes(t)} onClick={() => toggleTag(t)}>{tagLabel(t)}</button>)}</div>
+        <label className="label">Went Well<textarea value={good} onChange={(e) => setGood(e.target.value)} placeholder="예: Thruster 언브로큰 유지" /></label>
+        <label className="label">To Improve<textarea value={bad} onChange={(e) => setBad(e.target.value)} placeholder="예: Pull-up 2라운드에서 끊김" /></label>
+        <label className="label">Next Time<textarea value={next} onChange={(e) => setNext(e.target.value)} placeholder="같은 WOD를 다시 하면 여기 적은 게 먼저 보여요" /></label>
       </section>
 
       <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} disabled={saving} onClick={save}>Save Workout</button>

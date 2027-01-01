@@ -95,7 +95,7 @@ export function compareText(format: string, now: string, prev: string): { text: 
 }
 
 export function resultLabel(format: string): string {
-  return format === 'AMRAP' ? '라운드 + 횟수' : format === 'EMOM' ? '완료 라운드' : format === 'Tabata' ? '가장 적게 한 라운드 개수' : format === '근력' ? '최고 무게 (lb)' : '기록 시간';
+  return format === 'AMRAP' ? '라운드 + 횟수' : format === 'EMOM' ? '완료 라운드' : format === 'Tabata' ? '가장 적게 한 라운드 개수' : format === '근력' ? '최고 무게 (lb)' : 'Time';
 }
 export function resultPlaceholder(format: string): string {
   return format === 'AMRAP' ? '예: 12+8' : format === 'EMOM' ? '예: 10' : format === 'Tabata' ? '예: 14' : format === '근력' ? '예: 225' : '예: 6:42';
@@ -173,6 +173,10 @@ export function moveName(mv: { key?: string; name: string }): string { return (m
 // 예전에 '데드리프트 1RM'처럼 한글 동작 이름으로 저장된 기록 이름도 영어로 보여 줌
 // 화면 표시용 형식 이름 (저장 값 '근력'은 그대로 두고 보여 줄 때만 영어로)
 export const fmtLabel = (f: string) => (f === '근력' ? 'Strength' : f);
+
+// 피드백 칩: 저장 값은 한국어 그대로, 화면에선 영어 (영어 전환 2차 B안, 2026-12-13 Jay)
+const TAG_EN: Record<string, string> = { '컨디션 좋음': 'Felt Good', '컨디션 별로': 'Felt Off', '페이스 조절 성공': 'Paced Well', '초반 오버페이스': 'Went Out Too Hot', '그립 털림': 'Grip Fried', '호흡 힘듦': 'Gassed', '스케일함': 'Scaled', '무릎·허리 불편': 'Knee / Back Pain' };
+export const tagLabel = (t: string) => TAG_EN[t] || t;
 
 export function wodName(w: { name: string; format?: string; moves?: { key: string; name?: string }[] }): string {
   // 이름 없이 저장된 와드(이름 = 형식)는 동작 이름으로 보여 줌: "For Time / CrossFit · For Time" 중복 방지

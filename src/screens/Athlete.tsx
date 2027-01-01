@@ -67,7 +67,7 @@ export function AthleteCard() {
         <div className="between"><h2 className="h2">STRENGTHS</h2>{a.overall !== null && <span className="small muted">OVERALL <b className="num" style={{ color: 'var(--text)', fontSize: 18 }}>{a.overall}</b></span>}</div>
         {CHART === 'diamond' && <Radar data={a.domains} sel={sel} onSel={(d) => setSel(sel === d ? null : d)} avg={FEATURES.averages ? avg : undefined} />}
         {FEATURES.averages && <span className="small muted" style={{ textAlign: 'center', fontSize: 11 }}><span style={{ color: 'var(--accent-line)' }}>■</span> 나 · <span style={{ letterSpacing: -1 }}>- - -</span> {band.label} 평균</span>}
-        {(a.strong || a.weak) && <span className="small muted" style={{ textAlign: 'center' }}>{a.strong && <>강점 <b style={{ color: 'var(--text)' }}>{axisName(a.strong)}</b></>}{a.strong && a.weak && ' · '}{a.weak && <>보완 <b style={{ color: 'var(--accent-text)' }}>{axisName(a.weak)}</b></>}</span>}
+        {(a.strong || a.weak) && <span className="small muted" style={{ textAlign: 'center' }}>{a.strong && <>Strong <b style={{ color: 'var(--text)' }}>{axisName(a.strong)}</b></>}{a.strong && a.weak && ' · '}{a.weak && <>Weak <b style={{ color: 'var(--accent-text)' }}>{axisName(a.weak)}</b></>}</span>}
         <div className="col" style={{ gap: 0 }}>
           {GROUPS.map((g) => (
             <div key={g.name} className="col" style={{ gap: 0 }}>
@@ -315,7 +315,7 @@ function OneRmCard({ ws }: { ws: Workout[] }) {
   const hint = (k: string) => ws.some((w) => w.format !== '근력' && w.date >= lastOne(k) && retests(ws, w).some((r) => r.key === k));
   return (
     <div className="card col" style={{ gap: 8 }}>
-      <div className="between"><h2 className="h2">1RM</h2><button type="button" className="small" style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', fontWeight: 600 }} onClick={() => go('crossfit')}>기록하기 ›</button></div>
+      <div className="between"><h2 className="h2">1RM</h2><button type="button" className="small" style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-text)', fontWeight: 600 }} onClick={() => go('crossfit')}>Log ›</button></div>
       {lifts.length === 0 ? <span className="small muted">아직 1RM 기록이 없어요. 크로스핏 화면의 1RM · 무게 기록에서 넣어 보세요.</span> : (
         <div className="col" style={{ gap: 0 }}>
           {lifts.map(({ l, b }) => (

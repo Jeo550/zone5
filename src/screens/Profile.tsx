@@ -92,18 +92,18 @@ export function ProfileSetup({ onDone, canCancel, onCancel }: { onDone: (id: num
         <h1 className="h1" style={{ fontSize: 22 }}>프로필 만들기</h1>
         <p className="small muted" style={{ margin: 0 }}>가입 없이 이 폰 안에만 저장돼요.</p>
       </div>
-      <label className="label">닉네임<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: Jay" autoComplete="nickname" required style={{ fontWeight: 600, fontSize: 17 }} /></label>
-      <label className="label">소속 박스 (선택)<input value={box} onChange={(e) => setBox(e.target.value)} placeholder="예: 크로스핏 OO" /></label>
+      <label className="label">Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: Jay" autoComplete="nickname" required style={{ fontWeight: 600, fontSize: 17 }} /></label>
+      <label className="label">Box (optional)<input value={box} onChange={(e) => setBox(e.target.value)} placeholder="예: 크로스핏 OO" /></label>
       <div className="grid2">
-        <div className="label">성별 (무게 기준)
+        <div className="label">Gender
           <div className="seg" role="group" aria-label="성별">
-            <button type="button" aria-pressed={gender === 'm'} onClick={() => setGender('m')}>남</button>
-            <button type="button" aria-pressed={gender === 'f'} onClick={() => setGender('f')}>여</button>
+            <button type="button" aria-pressed={gender === 'm'} onClick={() => setGender('m')}>Male</button>
+            <button type="button" aria-pressed={gender === 'f'} onClick={() => setGender('f')}>Female</button>
           </div>
         </div>
-        <label className="label">체중 kg (선택)<input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="예: 75" className="num" /></label>
+        <label className="label">Bodyweight (kg)<input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="예: 75" className="num" /></label>
       </div>
-      <label className="label">{FEATURES.averages ? '출생연도 (선택, 같은 나이대 평균과 비교할 때 써요)' : '출생연도 (선택)'}<input inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" className="num" /></label>
+      <label className="label">{FEATURES.averages ? '출생연도 (선택, 같은 나이대 평균과 비교할 때 써요)' : 'Birth Year'}<input inputMode="numeric" maxLength={4} value={birth} onChange={(e) => setBirth(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="예: 1998" className="num" /></label>
       <button type="button" className="toggle-row card" style={{ padding: '0 14px', border: '1px solid var(--line2)' }} aria-pressed={lock} onClick={() => setLock(!lock)}>
         <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>PIN으로 잠그기</span><span className="small muted">다른 사람이 내 기록을 못 열게</span></span>
         <span className={'box' + (lock ? ' on' : '')} aria-hidden="true">{lock && '✓'}</span>
