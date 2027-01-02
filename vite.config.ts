@@ -31,6 +31,7 @@ export default defineConfig({
       workbox: {
         navigateFallbackDenylist: [/^\/privacy\.html/, /^\/\.well-known\//],
         globPatterns: ['**/*.{js,css,html,png,svg}', '**/*-latin-*.woff2'],
+        globIgnores: ['**/*aac-encoder*'], // 대부분의 휴대폰에는 필요 없는 1MB짜리라 쓸 때만 받음
         runtimeCaching: [{ urlPattern: /\.woff2?$/, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 400 } } }]
       }
     })
