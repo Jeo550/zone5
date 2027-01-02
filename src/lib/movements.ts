@@ -78,6 +78,7 @@ export const MOVES: MoveDef[] = [
   M('Hanging Knee Raise', '행잉 니 레이즈', 'r', ['코어'], ['hkr', 'hlr', 'hanging leg raise', 'knee raise', '행잉 레그레이즈', '니레이즈']),
   M('V-up', '브이업', 'r', ['코어'], ['v up', 'vups', 'v-ups', '브이 업']),
   M('Hollow Rock', '할로우 락', 'r', ['코어'], ['hollow rocks', 'hollow hold', '할로우']),
+  M('Plank', '플랭크', 'r', ['코어'], ['plank hold']),
   M('L-sit', 'L 싯', 'r', ['코어'], ['l sit', 'l-sit hold', '엘싯']),
   M('Hand-release Push-up', '핸드 릴리즈 푸시업', 'r', ['가슴', '삼두'], ['hrpu', 'hand release push-up', 'hr push-up', '핸드릴리즈 푸시업']),
   M('Box Step-up', '박스 스텝업', 'r', ['대퇴사두', '둔근'], ['bsu', 'step-up', 'step up', 'step-ups', 'box step up', '스텝업']),
