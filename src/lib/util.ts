@@ -69,8 +69,30 @@ export function isBetter(format: string, a: string, b: string): boolean {
   return A.higher ? A.v > B.v : A.v < B.v;
 }
 
+// 이름 없이 저장한 와드는 이름이 형식("For Time")이라, 이름만 보면 서로 다른 와드가 같아 보인다
+const noName = (w: Workout) => !w.name.trim() || w.name.trim().toLowerCase() === w.format.toLowerCase();
+const movesKey = (w: Workout) => (w.moves || []).map((m) => [m.key, m.amount.trim(), (m.kg || '').trim()].join('|')).join('/');
+
 export function sameWod(a: Workout, b: Workout): boolean {
+  if (noName(a) || noName(b)) {
+    // 이름이 없으면 동작·횟수·무게·시간까지 똑같아야 같은 와드
+    if (!noName(a) || !noName(b) || !a.moves?.length || movesKey(a) !== movesKey(b)) return false;
+    if ((a.format === 'AMRAP' && a.capMin !== b.capMin) || (a.format === 'EMOM' && (a.every || 1) !== (b.every || 1))) return false;
+    return a.format === b.format && (a.sets || 1) === (b.sets || 1) && (a.team || 1) === (b.team || 1);
+  }
   return a.format === b.format && (a.sets || 1) === (b.sets || 1) && (a.rm || 0) === (b.rm || 0) && (a.team || 1) === (b.team || 1) && a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+}
+
+// 기록을 견줘도 되는지: Rx와 Scaled는 따로 비교 (근력·유산소는 Rx 구분이 없음)
+export function sameLevel(a: Workout, b: Workout): boolean {
+  return a.format === '근력' || a.format === 'Cardio' || a.rx === b.rx;
+}
+
+// 예전 규칙으로 잘못 붙은 PR 떼기 (다른 와드와 비교했거나 Scaled로 Rx 기록을 이긴 경우). 떼어 낸 기록을 돌려준다
+export function dropFalsePrs(ws: Workout[]): Workout[] {
+  const off = ws.filter((w) => w.pr && w.sport === 'crossfit' && !ws.some((x) => x !== w && x.profileId === w.profileId && !!x.result && sameWod(x, w) && sameLevel(x, w) && isBetter(w.format, w.result, x.result)));
+  off.forEach((w) => { w.pr = false; });
+  return off;
 }
 
 function fmtSec(s: number): string {

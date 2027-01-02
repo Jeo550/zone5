@@ -1,7 +1,7 @@
 import { FEATURES } from './lib/features';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { db, type Profile } from './lib/db';
+import { db, dirtyAt, DIRTY_EVENT, type Profile } from './lib/db';
 import { ProfileSetup, LockScreen } from './screens/Profile';
 import { Home } from './screens/Home';
 import { Record } from './screens/Record';
@@ -56,17 +56,16 @@ export function App() {
   const choose = (id: number) => { setActiveId(id); try { localStorage.setItem('zone5-active', String(id)); } catch { /* ignore */ } };
   const unlock = () => { setUnlocked(true); try { sessionStorage.setItem(SESSION_KEY, '1'); } catch { /* ignore */ } };
 
-  // 구글 연결된 프로필: 기록이 바뀌면 (로그인 토큰이 살아 있을 때) 드라이브에 자동 백업
+  // 구글 연결된 프로필: 기록이 바뀌면 (로그인이 살아 있을 때) 드라이브에 자동 백업.
+  // 로그인이 끝났으면 바뀐 표시만 남고, 홈에서 한 번 눌러 백업하라고 알려 준다
   const linked = profiles?.find((p) => p.id === activeId)?.googleSub;
   useEffect(() => {
     if (!linked) return;
-    let first = true; let timer: ReturnType<typeof setTimeout> | undefined;
-    const sub = liveQuery(() => db.workouts.count().then(async (n) => n + ':' + ((await db.workouts.orderBy(':id').last())?.id ?? 0))).subscribe({ next: () => {
-      if (first) { first = false; return; }
-      clearTimeout(timer);
-      timer = setTimeout(() => { if (hasToken()) getToken().then(driveBackup).catch(() => null); }, 3000);
-    } });
-    return () => { sub.unsubscribe(); clearTimeout(timer); };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => { clearTimeout(timer); timer = setTimeout(() => { if (dirtyAt() && hasToken()) getToken().then((t) => driveBackup(t)).catch(() => null); }, 3000); };
+    soon();
+    addEventListener(DIRTY_EVENT, soon);
+    return () => { removeEventListener(DIRTY_EVENT, soon); clearTimeout(timer); };
   }, [linked]);
 
   if (profiles === null) return <div className="app" />;

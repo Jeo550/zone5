@@ -1,5 +1,5 @@
 import { Logo } from '../Logo';
-import { db, type Plan, type Workout } from '../lib/db';
+import { db, dirtyAt, type Plan, type Workout } from '../lib/db';
 import { useMemo, useState } from 'react';
 import { InstallCard, installCardWanted } from '../Install';
 import { levels, saveSeenLevels, seenLevels } from '../lib/level';
@@ -10,7 +10,7 @@ import { Avatar } from '../Avatar';
 import { TitleBadge, markSeen, seenTitles } from './Titles';
 import { useLive, useSession, go } from '../App';
 import { lastBackup, runBackup } from './Settings';
-import { googleReady, lastGoogleBackup } from '../lib/google';
+import { driveBackup, getToken, googleReady, lastGoogleBackup } from '../lib/google';
 import { addDays, moveText, wodName, fmtLabel, setsLabel, feedbackFor, fmtMinutes, labelDate, relDay, streak, today, weekStart, displayResult } from '../lib/util';
 
 export function WorkoutRow({ w, onClick }: { w: Workout; onClick?: () => void }) {
@@ -58,8 +58,16 @@ export function Home() {
   const lastHx = lastOf('hyrox');
 
   const backupDue = ws.length >= 3 && Date.now() - Math.max(lb, lastGoogleBackup()) > 7 * 86400000 && !(profile.googleSub && Date.now() - lastGoogleBackup() < 7 * 86400000);
+  // 구글 연결된 프로필은 파일 말고 드라이브로: 백업 안 된 변경이 3일 넘게 밀리면 알려 준다
+  const [gBusy, setGBusy] = useState(false);
+  const googleLate = !!profile.googleSub && ws.length > 0 && (!!dirtyAt() || ws.some((w) => w.createdAt > lastGoogleBackup())) && Date.now() - lastGoogleBackup() > 3 * 86400000;
+  const backupGoogle = async () => {
+    setGBusy(true);
+    try { const n = await driveBackup(await getToken(profile.googleEmail)); toast(n ? `다른 폰의 기록 ${n}개를 합치고 백업했어요` : '구글 드라이브에 백업했어요'); }
+    catch (e) { toast((e as Error).message); } finally { setGBusy(false); }
+  };
   const googleDue = googleReady() && !profile.googleSub && ws.length >= 1;
-  const notice = backupDue ? 'backup' : installCardWanted() ? 'install' : googleDue ? 'google' : null;
+  const notice = googleLate ? 'gbackup' : backupDue && !profile.googleSub ? 'backup' : installCardWanted() ? 'install' : googleDue ? 'google' : null;
 
   return (
     <main className="screen">
@@ -116,9 +124,16 @@ export function Home() {
 
       {notice === 'google' && (
         <a href="#/settings" className="card between" style={{ border: '1px solid var(--line2)', textDecoration: 'none' }}>
-          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>Connect Google</span><span className="small muted">자동 백업 + PIN을 잊어도 찾을 수 있어요</span></span>
+          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>Connect Google</span><span className="small muted">구글 드라이브 백업 + PIN을 잊어도 찾을 수 있어요</span></span>
           <span className="muted">›</span>
         </a>
+      )}
+
+      {notice === 'gbackup' && (
+        <div className="card between" style={{ border: '1px solid var(--line2)' }}>
+          <span className="col" style={{ gap: 0 }}><span style={{ fontWeight: 600 }}>백업이 밀렸어요</span><span className="small muted">누르면 구글에 저장돼요</span></span>
+          <button type="button" className="btn btn-light" style={{ minHeight: 40 }} disabled={gBusy} onClick={backupGoogle}>Back Up Now</button>
+        </div>
       )}
 
       {notice === 'backup' && (

@@ -70,8 +70,8 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
   };
   const [gBusy, setGBusy] = useState(false);
   const gRun = async (fn: () => Promise<void>) => { setGBusy(true); try { await fn(); } catch (e) { toast((e as Error).message); } finally { setGBusy(false); force((x) => x + 1); } };
-  const gLink = () => gRun(async () => { const t = await getToken(undefined, true); const email = await linkProfile(profile.id!, t); await driveBackup(t); toast(`${email} 연결 완료, 백업했어요`); });
-  const gBackup = () => gRun(async () => { const t = await getToken(profile.googleEmail); await driveBackup(t); toast('구글 드라이브에 백업했어요'); });
+  const gLink = () => gRun(async () => { const t = await getToken(undefined, true); const email = await linkProfile(profile.id!, t); const n = await driveBackup(t, true); toast(n ? `${email} 연결 완료. 예전 기록 ${n}개를 가져왔어요` : `${email} 연결 완료, 백업했어요`); });
+  const gBackup = () => gRun(async () => { const t = await getToken(profile.googleEmail); const n = await driveBackup(t); toast(n ? `다른 폰의 기록 ${n}개를 합치고 백업했어요` : '구글 드라이브에 백업했어요'); });
   const gRestore = () => gRun(async () => {
     if (!confirm('구글 드라이브 백업으로 바꾸면 지금 폰에 있는 기록이 그 백업으로 바뀌어요. 계속할까요?')) return;
     const t = await getToken(profile.googleEmail); const r = await driveRestore(t);
@@ -88,6 +88,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
       await db.plans.where('profileId').equals(profile.id!).delete();
       await db.profiles.delete(profile.id!);
     });
+    await db.drafts.where('key').startsWith(profile.id + ':').delete();
     const other = profiles.find((p) => p.id !== profile.id);
     if (other) onSwitch(other.id!); else location.reload();
   };
@@ -160,7 +161,8 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
             <>
               <div className="card col" style={{ gap: 4 }}>
                 <span style={{ fontWeight: 700 }}>{profile.googleEmail} 연결됨</span>
-                <span className="small muted">마지막 구글 백업: {glb ? new Date(glb).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '아직 안 함'} · 기록을 저장하면 자동으로 백업돼요</span>
+                <span className="small muted">마지막 구글 백업: {glb ? new Date(glb).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '아직 안 함'}</span>
+                <span className="small muted">구글 로그인 후 1시간 동안은 저장할 때마다 자동으로 백업돼요. 그 뒤에 바뀐 기록이 3일 넘게 밀리면 홈에서 알려 드려요.</span>
               </div>
               <div className="grid2">
                 <button type="button" className="btn btn-primary" disabled={gBusy} onClick={gBackup}>Back Up Now</button>
@@ -170,7 +172,7 @@ export function Settings({ onNewProfile, onSwitch }: { onNewProfile: () => void;
             </>
           ) : (
             <>
-              <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>구글 계정을 연결하면 기록이 내 구글 드라이브의 숨김 폴더에 자동 백업되고, PIN을 잊어도 구글로 본인 확인해서 다시 정할 수 있어요. 폰을 바꿔도 구글로 불러오면 돼요.</p>
+              <p className="small muted" style={{ margin: 0, lineHeight: 1.6 }}>구글 계정을 연결하면 기록이 내 구글 드라이브의 숨김 폴더에 백업되고, PIN을 잊어도 구글로 본인 확인해서 다시 정할 수 있어요. 폰을 바꿔도 구글로 불러오면 돼요.</p>
               <button type="button" className="btn btn-light" disabled={gBusy} onClick={gLink}>{gBusy ? '연결 중…' : 'Connect Google'}</button>
             </>
           )}

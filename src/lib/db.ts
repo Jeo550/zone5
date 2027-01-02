@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { dropFalsePrs } from './util';
 
 export type Sport = 'crossfit' | 'hyrox';
 export type Kind = 'w' | 'r' | 'd' | 'c'; // 횟수+무게, 횟수만, 거리(m), 칼로리
@@ -57,10 +58,14 @@ export interface Workout {
 // 미리 넣어 둔 WOD (아직 안 한 운동). 기록을 넣으면 Workout으로 옮기고 지운다
 export type Plan = Pick<Workout, 'id' | 'profileId' | 'date' | 'sport' | 'format' | 'name' | 'sets' | 'capMin' | 'every' | 'team' | 'rm' | 'rx' | 'moves' | 'createdAt'>;
 
+// 쓰다 만 기록. 다른 화면에 갔다 오거나 앱이 꺼져도 이어서 쓰게 이 폰에만 둔다 (백업에는 안 들어감)
+export interface Draft { key: string; at: number; data: unknown }
+
 class Zone5DB extends Dexie {
   profiles!: Table<Profile, number>;
   workouts!: Table<Workout, number>;
   plans!: Table<Plan, number>;
+  drafts!: Table<Draft, string>;
   constructor() {
     super('zone5');
     this.version(1).stores({
@@ -68,10 +73,24 @@ class Zone5DB extends Dexie {
       workouts: '++id, profileId, date, sport, name, [profileId+date]'
     });
     this.version(2).stores({ plans: '++id, profileId, date' });
+    this.version(3).stores({ drafts: 'key' }).upgrade(async (tx) => {
+      const t = tx.table<Workout, number>('workouts');
+      for (const w of dropFalsePrs(await t.toArray())) await t.update(w.id!, { pr: false });
+    });
   }
 }
 
 export const db = new Zone5DB();
+
+// 마지막 구글 백업 뒤에 기록이 바뀌었는지 표시 (추가·수정·삭제 모두)
+export const DIRTY_KEY = 'zone5-dirty', DIRTY_EVENT = 'zone5-dirty';
+export function dirtyAt(): string | null { try { return localStorage.getItem(DIRTY_KEY); } catch { return null; } }
+const markDirty = () => { try { localStorage.setItem(DIRTY_KEY, Date.now() + '-' + Math.random()); } catch { /* ignore */ } dispatchEvent(new Event(DIRTY_EVENT)); };
+for (const t of [db.workouts, db.plans]) {
+  t.hook('creating', () => { markDirty(); });
+  t.hook('updating', () => { markDirty(); });
+  t.hook('deleting', () => { markDirty(); });
+}
 
 export async function hashPin(pin: string): Promise<string> {
   const data = new TextEncoder().encode('zone5:' + pin);
@@ -92,6 +111,7 @@ export async function importBackup(text: string): Promise<{ profiles: number; wo
   if (data.app !== 'zone5' || !Array.isArray(data.profiles) || !Array.isArray(data.workouts)) {
     throw new Error('ZONE5 백업 파일이 아니에요.');
   }
+  dropFalsePrs(data.workouts);
   await db.transaction('rw', db.profiles, db.workouts, db.plans, async () => {
     await db.workouts.clear();
     await db.plans.clear();
@@ -100,5 +120,41 @@ export async function importBackup(text: string): Promise<{ profiles: number; wo
     await db.workouts.bulkAdd(data.workouts);
     if (Array.isArray(data.plans)) await db.plans.bulkAdd(data.plans);
   });
+  await db.drafts.clear(); // 프로필 번호가 바뀌므로 쓰다 만 기록은 비운다
   return { profiles: data.profiles.length, workouts: data.workouts.length };
+}
+
+/** 백업을 지금 기록에 합친다. 이 폰의 기록은 지우지 않고, 없는 것만 더한다. 더한 기록 수를 돌려준다 */
+export async function mergeBackup(text: string): Promise<number> {
+  const data = JSON.parse(text) as { app: string; profiles: Profile[]; workouts: Workout[]; plans?: Plan[] };
+  if (data.app !== 'zone5' || !Array.isArray(data.profiles) || !Array.isArray(data.workouts)) throw new Error('ZONE5 백업 파일이 아니에요.');
+  dropFalsePrs(data.workouts);
+  return db.transaction('rw', db.profiles, db.workouts, db.plans, async () => {
+    const mine = await db.profiles.toArray();
+    const ids = new Map<number, number>(); // 백업의 프로필 id → 이 폰의 프로필 id
+    for (const p of data.profiles) {
+      const same = mine.find((x) => x.createdAt === p.createdAt && x.name === p.name) || (p.googleSub ? mine.find((x) => x.googleSub === p.googleSub) : undefined);
+      const { id, ...rest } = p;
+      if (same) {
+        ids.set(id!, same.id!);
+        // 새 폰에서 비워 둔 칸만 백업 값으로 채운다
+        const fill: Partial<Profile> = {};
+        if (!same.box && p.box) fill.box = p.box;
+        if (!same.weight && p.weight) fill.weight = p.weight;
+        if (!same.birthYear && p.birthYear) fill.birthYear = p.birthYear;
+        if (!same.avatar && p.avatar) fill.avatar = p.avatar;
+        if (Object.keys(fill).length) await db.profiles.update(same.id!, fill);
+      } else ids.set(id!, (await db.profiles.add(rest)) as number);
+    }
+    const tag = (x: { profileId: number; createdAt: number; date: string; name: string }) => [x.profileId, x.createdAt, x.date, x.name].join('|');
+    const fresh = <T extends Workout | Plan>(from: T[], have: T[]) => {
+      const seen = new Set(have.map(tag));
+      return from.filter((x) => ids.has(x.profileId)).map((x) => { const { id: _i, ...r } = x; void _i; return { ...r, profileId: ids.get(x.profileId)! } as T; }).filter((x) => !seen.has(tag(x)));
+    };
+    const ws = fresh(data.workouts, await db.workouts.toArray());
+    if (ws.length) await db.workouts.bulkAdd(ws);
+    const ps = fresh(data.plans || [], await db.plans.toArray());
+    if (ps.length) await db.plans.bulkAdd(ps);
+    return ws.length;
+  });
 }
