@@ -7,13 +7,13 @@ import { KIND, searchMoves, type MoveDef } from '../lib/movements';
 import { useLive, useSession, go } from '../App';
 import { TIMER_RESULT_KEY, TIMER_SETUP_KEY, type TimerSetup } from './Timer';
 import { BENCHMARKS, benchMoves, findBench, type Bench } from '../lib/benchmarks';
-import { WodInput } from '../WodInput';
+import { WodInput, type WodText } from '../WodInput';
 import type { ParsedWod } from '../lib/wodparse';
 import { moveName } from '../lib/util';
 import { CARDIO, MODALITIES, mmss } from '../lib/cardio';
 import { findMove } from '../lib/movements';
 import { addPhotos, MAX_PHOTOS } from '../lib/photos';
-import { compareText, displayResult, isBetter, labelDate, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel, fmtLabel, tagLabel } from '../lib/util';
+import { compareText, displayResult, isBetter, labelDate, wodName, sameLevel, moveText, resultLabel, resultPlaceholder, sameWod, today, setsLabel, fmtLabel, tagLabel } from '../lib/util';
 
 const FORMATS = ['For Time', 'AMRAP', 'EMOM', 'Tabata', '근력', CARDIO];
 const DRAFT_KEY = 'zone5-record-draft';
@@ -21,15 +21,41 @@ const DRAFT_KEY = 'zone5-record-draft';
 let draftPhotos: string[] = [];
 // 한 칸 입력에서 온 동작은 어느 글에서 왔는지(src) 적어 둬서, 글을 더 써도 손으로 고친 값이 남게 한다
 type RMove = Move & { src?: string };
+interface Snap {
+  sport: Sport; format: string; sets: number; name: string; moves: RMove[]; rx: boolean; capMin: string; every: string; team: number; rm: number; tags: string[]; good: string; bad: string; next: string;
+  day: string; result: string; duration: string; capped: boolean; planId?: number; photos: string[]; unread: number; strength: ParsedWod | null; strOn: boolean; strResult: string;
+  cMod: string; cMode: 'dist' | 'cal' | 'time'; cAmt: string; cUnit: 'dist' | 'cal'; cSplits: string[]; wodText: WodText;
+  refs: { seen: typeof BLANK | null; loadedWod: (typeof BLANK & { moves: RMove[] }) | null; wasLoaded: boolean; reordered: boolean; fromText: string[]; removed: string[]; strKey: string };
+}
 const plain = (ms: RMove[]): Move[] => ms.map(({ src: _s, ...m }) => { void _s; return m; });
 const BLANK = { format: 'For Time', sets: 1, rm: 0, cap: '', every: '1', name: '', team: 1 };
 const TAGS = ['컨디션 좋음', '컨디션 별로', '페이스 조절 성공', '초반 오버페이스', '그립 털림', '호흡 힘듦', '스케일함', '무릎·허리 불편'];
 
-export function Record({ editId, date, sport: sportParam, again, resume, bench, plan, pre }: { editId?: number; date?: string; sport?: string; again?: number; resume?: boolean; bench?: string; plan?: number; pre?: boolean }) {
+interface RecordProps { editId?: number; date?: string; sport?: string; again?: number; resume?: boolean; bench?: string; plan?: number; pre?: boolean }
+const DRAFT_DAYS = 2;
+
+// 쓰다 만 기록 이어 쓰기: 새 기록, 고치기, 다시 하기마다 따로 이 폰에 남긴다
+export function Record(props: RecordProps) {
+  const { profile } = useSession();
+  const { editId, date, again, bench, plan, pre, resume } = props;
+  const key = [profile.id, editId ? 'edit' + editId : again ? 'again' + again : plan ? 'plan' + plan : bench ? 'bench' + bench : 'new', pre ? 'pre' : '', date || ''].join(':');
+  const [draft, setDraft] = useState<Snap | null | undefined>(undefined); // undefined: 아직 찾는 중
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (resume) { setDraft(null); return; }
+    const old = Date.now() - DRAFT_DAYS * 86400000;
+    db.drafts.filter((d) => d.at < old).delete()
+      .then(() => db.drafts.get(key)).then((d) => setDraft((d?.data as Snap) || null)).catch(() => setDraft(null));
+  }, [key, resume]);
+  if (draft === undefined) return <main className="screen" />;
+  return <RecordForm key={round} {...props} draftKey={key} saved={draft} onFresh={async () => { await db.drafts.delete(key); setDraft(null); setRound((r) => r + 1); }} />;
+}
+
+function RecordForm({ editId, date, sport: sportParam, again, resume, bench, plan, pre, draftKey, saved, onFresh }: RecordProps & { draftKey: string; saved: Snap | null; onFresh: () => void }) {
   const { profile, toast } = useSession();
   const all = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Workout[]);
   const plans = useLive(() => db.plans.where('profileId').equals(profile.id!).toArray(), [profile.id], [] as Plan[]);
-  const [loaded, setLoaded] = useState(!editId && !again && !plan);
+  const [loaded, setLoaded] = useState(!!saved || (!editId && !again && !plan));
   const [planId, setPlanId] = useState<number | undefined>(plan);
   const [sport, setSport] = useState<Sport>(FEATURES.hyrox && sportParam === 'hyrox' ? 'hyrox' : 'crossfit');
   const [format, setFormat] = useState('For Time');
@@ -92,7 +118,45 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     setCSplits((w.splits || []).map((x) => mmss(x.sec)));
   };
 
+  const wodText = useRef<WodText>(saved?.wodText || { text: '', picks: {} });
+  const snap = (): Snap => ({
+    sport, format, sets, name, moves, rx, capMin, every, team, rm, tags, good, bad, next, day, result, duration, capped, planId, photos, unread, strength, strOn, strResult,
+    cMod, cMode, cAmt, cUnit, cSplits, wodText: wodText.current,
+    refs: { seen: seen.current, loadedWod: loadedWod.current, wasLoaded: wasLoaded.current, reordered: reordered.current, fromText: [...fromText.current], removed: [...removed.current], strKey: strKey.current }
+  });
+  const applySnap = (d: Snap) => {
+    setSport(d.sport); setFormat(d.format); setSets(d.sets); setName(d.name); setMoves(d.moves); setRx(d.rx); setCapMin(d.capMin); setEvery(d.every); setTeam(d.team); setRm(d.rm);
+    setTags(d.tags); setGood(d.good); setBad(d.bad); setNext(d.next); setDay(d.day); setResult(d.result); setDuration(d.duration); setCapped(d.capped); setPlanId(d.planId); setPhotos(d.photos);
+    setUnread(d.unread); setStrength(d.strength); setStrOn(d.strOn); setStrResult(d.strResult);
+    setCMod(d.cMod); setCMode(d.cMode); setCAmt(d.cAmt); setCUnit(d.cUnit); setCSplits(d.cSplits);
+    const r = d.refs;
+    seen.current = r.seen; loadedWod.current = r.loadedWod; wasLoaded.current = r.wasLoaded; reordered.current = r.reordered; strKey.current = r.strKey;
+    fromText.current = new Set(r.fromText); removed.current = new Set(r.removed);
+  };
+  // 처음 상태에서 바뀐 게 있으면 잠깐 뒤에 저장하고, 화면을 떠날 때는 바로 저장
+  const clean = useRef<string | null>(null); // 손대기 전 상태
+  const unsaved = useRef<Snap | null>(null);
+  const finished = useRef(false); // 저장을 끝냈으면 더 남기지 않음
+  const flush = useRef(() => {});
+  flush.current = () => { const d = unsaved.current; if (!d || finished.current) return; unsaved.current = null; db.drafts.put({ key: draftKey, at: Date.now(), data: d }).catch(() => null); };
+  const dropDraft = async () => { finished.current = true; unsaved.current = null; await db.drafts.delete(draftKey).catch(() => null); };
   useEffect(() => {
+    const hide = () => { if (document.visibilityState === 'hidden') flush.current(); };
+    document.addEventListener('visibilitychange', hide);
+    return () => { document.removeEventListener('visibilitychange', hide); flush.current(); };
+  }, []);
+  useEffect(() => {
+    if (!loaded || finished.current) return;
+    const d = snap(), now = JSON.stringify(d);
+    if (clean.current === null) { clean.current = saved ? '' : now; return; }
+    if (now === clean.current) { unsaved.current = null; void db.drafts.delete(draftKey).catch(() => null); return; }
+    unsaved.current = d;
+    const t = setTimeout(() => flush.current(), 500);
+    return () => clearTimeout(t);
+  });
+
+  useEffect(() => {
+    if (saved) { applySnap(saved); return; }
     // 타이머에서 넘어온 결과
     if (!editId) {
       try {
@@ -156,12 +220,14 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     if (!tot) return '';
     return tUnit === 'cal' ? `${((cAmtN * (splitSecs.length || 1)) / tot * 60).toFixed(1)} cal/min` : cm.per ? `${mmss((tot / (cAmtN * (splitSecs.length || 1))) * cm.per)} /${cm.per >= 1000 ? 'km' : cm.per + 'm'}` : '';
   })();
-  const draft = { format, name: isCardio && !name.trim() ? cardioName : name, sets, rm, team } as Workout;
+  const autoName = format === '근력' && moves[0] ? moves[0].name + (rm ? ` ${rm}RM` : '') : format;
+  const draft = { format, name: isCardio && !name.trim() ? cardioName : name.trim() ? name : autoName, sets, rm, team, rx, moves: isCardio ? cardioMoves : plain(moves), capMin: Number(capMin) || undefined, every: Number(every) || undefined } as Workout;
   const finalResult = isCardio ? cardioResult : capped && format === 'For Time' ? (result.trim() ? 'CAP ' + result.trim().replace(/^CAP\s*/i, '') : '') : result.trim();
-  const history = draft.name.trim() ? all.filter((w) => w.id !== editId && sameWod(w, draft)).sort((a, b) => b.date.localeCompare(a.date)) : [];
-  const last = history[0];
-  const best = history.reduce<Workout | undefined>((b, w) => (!b || isBetter(format, w.result, b.result) ? w : b), undefined);
-  const cmp = last && finalResult && last.result ? compareText(format, finalResult, last.result) : null;
+  const history = all.filter((w) => w.id !== editId && sameWod(w, draft)).sort((a, b) => b.date.localeCompare(a.date));
+  const peers = history.filter((w) => sameLevel(w, draft)); // 비교는 Rx끼리, Scaled끼리
+  const last = peers[0] || history[0];
+  const best = peers.reduce<Workout | undefined>((b, w) => (!b || isBetter(format, w.result, b.result) ? w : b), undefined);
+  const cmp = last && sameLevel(last, draft) && finalResult && last.result ? compareText(format, finalResult, last.result) : null;
 
   // 내가 만든 WOD 이름 목록 (불러오기용)
   const names = Array.from(new Map(all.filter((w) => w.name.trim()).sort((a, b) => a.date.localeCompare(b.date)).map((w) => [w.format + '|' + w.name.trim().toLowerCase(), w])).values());
@@ -215,7 +281,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     setStrength(st);
   };
   // 목록에서 와드를 통째로 고르면 쓰던 글은 비운다
-  const resetInput = () => { seen.current = null; loadedWod.current = null; reordered.current = false; fromText.current = new Set(); removed.current = new Set(); strKey.current = ''; setStrength(null); setUnread(0); setInputKey((k) => k + 1); };
+  const resetInput = () => { wodText.current = { text: '', picks: {} }; seen.current = null; loadedWod.current = null; reordered.current = false; fromText.current = new Set(); removed.current = new Set(); strKey.current = ''; setStrength(null); setUnread(0); setInputKey((k) => k + 1); };
   const stopForUnread = () => {
     if (!unread || unreadOk.current) return false;
     unreadOk.current = true;
@@ -255,6 +321,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     };
     if (strength && strOn) await db.plans.add({ profileId: profile.id!, date: day, sport: 'crossfit', format: '근력', name: strName, sets: strength.sets, rm: strength.rm, rx: true, moves: strength.moves, createdAt: Date.now() - 1 });
     if (planId) await db.plans.update(planId, p); else await db.plans.add(p);
+    await dropDraft();
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     toast('와드를 넣어 뒀어요. 운동 끝나고 홈에서 기록을 넣어 주세요');
     go('home');
@@ -302,9 +369,8 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     if (isCardio ? !cAmtN : !name.trim() && !moves.length) { toast(isCardio ? '거리·칼로리·시간을 넣어 주세요' : 'WOD 이름이나 동작을 하나 이상 넣어 주세요'); return; }
     if (stopForUnread()) return;
     setSaving(true);
-    const prev = all.filter((w) => w.id !== editId && sameWod(w, draft) && w.date <= day);
+    const prev = all.filter((w) => w.id !== editId && sameWod(w, draft) && sameLevel(w, draft) && w.date <= day);
     const pr = prev.length > 0 && finalResult !== '' && prev.every((w) => !w.result || isBetter(format, finalResult, w.result));
-    const autoName = format === '근력' && moves[0] ? moves[0].name + (rm ? ` ${rm}RM` : '') : format;
     const w: Workout = {
       profileId: profile.id!, date: day, sport, format, sets: sport === 'crossfit' ? sets : undefined, name: isCardio ? draft.name.trim() : name.trim() || autoName, result: finalResult,
       capMin: (format === 'For Time' || format === 'AMRAP') && Number(capMin) ? Number(capMin) : isCardio && mode === 'time' ? cAmtN : undefined, capped: format === 'For Time' && capped ? true : undefined,
@@ -328,6 +394,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
     if (editId) { const { createdAt: _c, ...rest } = w; void _c; await db.workouts.update(editId, rest); id = editId; }
     else id = (await db.workouts.add(w)) as number;
     if (planId && !editId) await db.plans.delete(planId);
+    await dropDraft();
     draftPhotos = [];
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     try { // 저장 전후 능력 비교 → 공유 화면에서 보여 줌
@@ -363,6 +430,12 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         </label>
       </div>
 
+      {saved && (
+        <div className="between" style={{ marginTop: -8 }}>
+          <span className="small muted">쓰던 기록을 이어서 보여 드려요.</span>
+          <button type="button" className="btn btn-ghost" style={{ minHeight: 44, padding: '0 4px', color: 'var(--accent-text)', fontSize: 13 }} onClick={() => { finished.current = true; unsaved.current = null; onFresh(); }}>{editId ? '원래대로' : '새로 쓰기'}</button>
+        </div>
+      )}
       {pre && <span className="small muted" style={{ marginTop: -8 }}>와드만 먼저 넣어 두고, 운동이 끝나면 홈에서 골라 기록을 넣어요.</span>}
       {planId && !pre && <div className="card-accent small" style={{ padding: '10px 14px' }}>미리 넣어 둔 와드예요. 결과만 넣고 저장하면 돼요.</div>}
       {waiting.length > 0 && (
@@ -377,7 +450,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         </div>
       )}
 
-      {!editId && <WodInput key={inputKey} gender={profile.gender} startOpen={!again && !planId} onParsed={applyParsed} />}
+      {!editId && <WodInput key={inputKey} gender={profile.gender} startOpen={!again && !planId} initial={wodText.current.text ? wodText.current : undefined} onText={(t) => { wodText.current = t; }} onParsed={applyParsed} />}
 
       {strength && (
         <section className="card col" style={{ gap: 10 }}>
@@ -474,7 +547,7 @@ export function Record({ editId, date, sport: sportParam, again, resume, bench, 
         )}
         {last && (
           <div className="card-accent col" style={{ gap: 4 }}>
-            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>지난번 {last.name} · {labelDate(last.date)}</span>
+            <span className="small" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>지난번 {wodName(last)}{last.format === '근력' || isCardio ? '' : last.rx ? ' · Rx' : ' · Scaled'} · {labelDate(last.date)}</span>
             <span className="small">기록 {displayResult(last.format, last.result) || '-'}{best && best.result ? ` · 최고 ${displayResult(best.format, best.result)}` : ''}</span>
             {cmp && <span className="small" style={{ fontWeight: 600, color: cmp.good ? 'var(--text)' : 'var(--accent-text)' }}>지금 입력: {displayResult(format, finalResult)} · {cmp.text}</span>}
             {last.next && <span className="small muted">Next Time: {last.next}</span>}

@@ -1,4 +1,4 @@
-import { db, exportBackup, importBackup } from './db';
+import { db, DIRTY_KEY, dirtyAt, exportBackup, importBackup, mergeBackup } from './db';
 
 // 서버 없이 구글 로그인 + 구글 드라이브 '앱 전용 숨김 폴더(appDataFolder)'에 백업.
 // 클라이언트 ID는 비밀이 아니다 (브라우저에 노출되는 값).
@@ -9,6 +9,7 @@ const SCOPE = 'openid email https://www.googleapis.com/auth/drive.appdata';
 const FILE = 'zone5-backup.json';
 const TOKEN_KEY = 'zone5-gtoken';
 export const GBACKUP_KEY = 'zone5-last-gbackup';
+const GSTAMP_KEY = 'zone5-gbackup-stamp'; // 이 폰이 마지막으로 올렸거나 불러온 드라이브 파일의 수정 시각
 
 interface TokenResp { access_token?: string; expires_in?: number; error?: string }
 interface GIS { accounts: { oauth2: { initTokenClient: (c: { client_id: string; scope: string; prompt?: string; login_hint?: string; callback: (r: TokenResp) => void; error_callback?: (e: { type: string }) => void }) => { requestAccessToken: (o?: { prompt?: string; login_hint?: string }) => void } } } }
@@ -76,18 +77,50 @@ async function findFile(token: string): Promise<{ id: string; modifiedTime: stri
   return j.files?.[0] || null;
 }
 
-export async function driveBackup(token: string): Promise<void> {
-  const body = await (await exportBackup()).text();
+const readFile = async (token: string, id: string) => (await api(token, `https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).text();
+function markSynced(modifiedTime: string, dirty: string | null) {
+  try {
+    localStorage.setItem(GBACKUP_KEY, String(Date.now()));
+    if (modifiedTime) localStorage.setItem(GSTAMP_KEY, modifiedTime);
+    if (dirtyAt() === dirty) localStorage.removeItem(DIRTY_KEY); // 올리는 사이에 바뀐 게 있으면 다음에 또 올린다
+  } catch { /* ignore */ }
+}
+// 드라이브에 있는 백업이 이 폰에서 올린 그대로인지
+function isOurs(modifiedTime: string): boolean {
+  try {
+    const stamp = localStorage.getItem(GSTAMP_KEY);
+    if (stamp) return stamp === modifiedTime;
+    return Math.abs(new Date(modifiedTime).getTime() - lastGoogleBackup()) < 120000; // 시각을 안 적던 예전 버전에서 올린 것
+  } catch { return false; }
+}
+
+/**
+ * 드라이브에 백업. 드라이브 백업이 이 폰에서 올린 게 아니면(새 폰, 다른 폰, 앱을 지웠다 다시 깐 경우)
+ * 덮어쓰기 전에 그 기록을 먼저 이 폰에 합친다. 합친 기록 수를 돌려준다.
+ */
+let running: Promise<number> | null = null;
+export function driveBackup(token: string, alwaysMerge = false): Promise<number> {
+  const next = (running || Promise.resolve(0)).catch(() => 0).then(() => backupNow(token, alwaysMerge));
+  running = next;
+  return next;
+}
+async function backupNow(token: string, alwaysMerge: boolean): Promise<number> {
   const f = await findFile(token);
+  let merged = 0;
+  if (f && (alwaysMerge || !isOurs(f.modifiedTime) || (await db.workouts.count()) === 0)) merged = await mergeBackup(await readFile(token, f.id));
+  const dirty = dirtyAt();
+  const body = await (await exportBackup()).text();
+  let r: Response;
   if (f) {
-    await api(token, `https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
+    r = await api(token, `https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=modifiedTime`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
   } else {
     const boundary = 'zone5' + Date.now();
     const meta = JSON.stringify({ name: FILE, parents: ['appDataFolder'] });
     const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
-    await api(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body: multipart });
+    r = await api(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=modifiedTime', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body: multipart });
   }
-  try { localStorage.setItem(GBACKUP_KEY, String(Date.now())); } catch { /* ignore */ }
+  markSynced((await r.json()).modifiedTime, dirty);
+  return merged;
 }
 
 export async function driveInfo(token: string): Promise<{ modifiedTime: string } | null> {
@@ -97,8 +130,9 @@ export async function driveInfo(token: string): Promise<{ modifiedTime: string }
 export async function driveRestore(token: string): Promise<{ profiles: number; workouts: number } | null> {
   const f = await findFile(token);
   if (!f) return null;
-  const r = await api(token, `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`);
-  return importBackup(await r.text());
+  const r = await importBackup(await readFile(token, f.id));
+  markSynced(f.modifiedTime, dirtyAt());
+  return r;
 }
 
 export function lastGoogleBackup(): number { try { return Number(localStorage.getItem(GBACKUP_KEY)) || 0; } catch { return 0; } }

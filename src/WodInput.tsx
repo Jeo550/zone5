@@ -5,10 +5,11 @@ import { fmtLabel } from './lib/util';
 
 // 기록 화면 맨 위 한 칸 입력: 메모처럼 쓰거나 붙여넣거나 사진을 읽으면 아래 형식·동작·무게가 바로 채워진다.
 // 못 읽은 줄은 숨기지 않고 보여 줘서 고르게 한다.
-export function WodInput({ gender, startOpen, onParsed }: { gender: 'm' | 'f'; startOpen: boolean; onParsed: (p: ParsedWod | null) => void }) {
-  const [open, setOpen] = useState(startOpen);
-  const [text, setText] = useState('');
-  const [picks, setPicks] = useState<Picks>({});
+export interface WodText { text: string; picks: Picks }
+export function WodInput({ gender, startOpen, initial, onText, onParsed }: { gender: 'm' | 'f'; startOpen: boolean; initial?: WodText; onText?: (t: WodText) => void; onParsed: (p: ParsedWod | null) => void }) {
+  const [open, setOpen] = useState(startOpen || !!initial?.text);
+  const [text, setText] = useState(initial?.text || '');
+  const [picks, setPicks] = useState<Picks>(initial?.picks || {});
   const [caret, setCaret] = useState<number | null>(null); // 쓰는 중이면 커서 위치
   const [finding, setFinding] = useState(''); // 직접 고르는 중인 줄
   const [q, setQ] = useState('');
@@ -22,7 +23,7 @@ export function WodInput({ gender, startOpen, onParsed }: { gender: 'm' | 'f'; s
   const parsed = useMemo(() => (text.trim() ? parseWod(text, gender, picks) : null), [text, gender, picks]);
 
   const update = (t: string, pk: Picks = picks) => {
-    setText(t); setPicks(pk);
+    setText(t); setPicks(pk); onText?.({ text: t, picks: pk });
     onParsed(t.trim() ? parseWod(t, gender, pk) : null);
   };
   const choose = (raw: string, v: string) => { setFinding(''); setQ(''); update(text, { ...picks, [raw]: v }); };

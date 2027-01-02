@@ -6,7 +6,7 @@ import { useLive, useSession, go } from '../App';
 import { artWidth, drawArt, WORD } from '../lib/logo';
 import { drawOverlay, PRESET_COUNT, PRESET_ICONS } from './overlay';
 import { drawBlock, fitBlock, fitOne, minHeight, wodLines, wrapLine, type Block } from '../lib/wodblock';
-import { compareText, displayResult, labelDate, moveName, wodName, moveText, musclesOf, sameWod, streak } from '../lib/util';
+import { compareText, displayResult, labelDate, moveName, wodName, moveText, musclesOf, sameLevel, sameWod, streak } from '../lib/util';
 
 const W = 1080;
 const OFF = '#EDEBE7';
@@ -584,7 +584,7 @@ export function Share({ id }: { id: number }) {
   const tplNow: Tpl = TPLS.some((t) => t.k === tpl) ? tpl : 'bottom';
   const meta = useMemo<Meta>(() => {
     if (!ws || !w) return { level: lvText };
-    const prev = ws.filter((x) => x.id !== w.id && sameWod(x, w) && (x.date < w.date || (x.date === w.date && x.createdAt < w.createdAt)) && x.result).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt))[0];
+    const prev = ws.filter((x) => x.id !== w.id && sameWod(x, w) && sameLevel(x, w) && (x.date < w.date || (x.date === w.date && x.createdAt < w.createdAt)) && x.result).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt))[0];
     if (!prev) return { level: lvText };
     const c = compareText(w.format, w.result, prev.result);
     return { level: lvText, prev: displayResult(prev.format, prev.result), cmp: c?.text.replace('지난번보다 ', '') };

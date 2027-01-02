@@ -6,7 +6,7 @@ import { db, type Workout as W } from '../lib/db';
 import { useLive, useSession, go } from '../App';
 import { Splits } from './Hyrox';
 import { addPhotos, MAX_PHOTOS, savePhoto } from '../lib/photos';
-import { compareText, displayResult, isBetter, labelDate, moveName, musclesOf, sameWod, wodName, tagLabel } from '../lib/util';
+import { compareText, displayResult, isBetter, labelDate, moveName, musclesOf, sameLevel, sameWod, wodName, tagLabel } from '../lib/util';
 import { CARDIO } from '../lib/cardio';
 
 const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -55,7 +55,8 @@ export function Workout({ id, saved }: { id: number; saved?: boolean }) {
   const setPhotos = async (ps: string[]) => { await db.workouts.update(w.id!, { photos: ps.length ? ps : undefined }); };
   const onFiles = async (fs: FileList | null) => { if (!fs?.length) return; setBusy(true); try { await setPhotos(await addPhotos(photos, fs)); } finally { setBusy(false); } };
 
-  const prev = all.filter((x) => x.id !== w.id && sameWod(x, w) && (x.date < w.date || (x.date === w.date && x.createdAt < w.createdAt)) && x.result).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+  const same = all.filter((x) => x.id !== w.id && sameWod(x, w) && (x.date < w.date || (x.date === w.date && x.createdAt < w.createdAt)) && x.result).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+  const prev = same.filter((x) => sameLevel(x, w)); // Rx는 Rx끼리, Scaled는 Scaled끼리 비교
   const nth = prev.length + 1;
   const cmp = prev[0] && w.result ? compareText(w.format, w.result, prev[0].result) : null;
   const res = displayResult(w.format, w.result) || '—';
@@ -110,7 +111,7 @@ export function Workout({ id, saved }: { id: number; saved?: boolean }) {
           <div className="col" style={{ gap: 4 }}><span className="eyebrow">{resLabel}</span><span className="big-num" style={{ fontSize: 64 }}>{res}</span></div>
           <div className="col" style={{ gap: 6, alignItems: 'flex-end', textAlign: 'right' }}>
             {(w.pr || best) && <span className="pr" style={{ fontSize: 11 }}>PR{cmp && cmp.good ? ' · ' + cmp.text.replace('지난번보다 ', '') : ''}</span>}
-            {prev[0] ? <span className="small muted">지난번 {displayResult(prev[0].format, prev[0].result)} · {nth}번째</span> : nth === 1 && w.result ? <span className="small muted">첫 기록</span> : null}
+            {prev[0] ? <span className="small muted">지난번 {displayResult(prev[0].format, prev[0].result)} · {nth}번째</span> : nth === 1 && w.result ? <span className="small muted">{same.length ? `첫 ${w.rx ? 'Rx' : 'Scaled'} 기록` : '첫 기록'}</span> : null}
           </div>
         </div>
         {cmp && !cmp.good && <span className="small muted">{cmp.text}</span>}
