@@ -11,7 +11,7 @@ const BURGUNDY = '#7A1F2B';
 const BURG_TEXT = '#B8394A';
 
 export interface Stat { l: string; v: string; u?: string }
-export interface OverlayLook { H: number; zoom: number; ox: number; oy: number; tone: number; ts: number }
+export interface OverlayLook { H: number; zoom: number; ox: number; oy: number; tone: number; ts: number; live?: boolean } // live: 영상 위에 얹을 거라 배경을 비워 둠
 
 export const PRESET_COUNT = 10;
 // 프리셋 버튼에 그리는 작은 그림 (30x37 안의 네모들)
@@ -90,8 +90,8 @@ export async function drawOverlay(canvas: HTMLCanvasElement, w: Workout, src: HT
   const P = 7 * U; // 바깥 여백
 
   // 배경: 사진 또는 버건디가 살짝 도는 블랙
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  if (src) {
+  if (!look.live) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
+  if (look.live) { /* 배경은 영상 */ } else if (src) {
     const p = place(src, H, look.zoom, look.ox, look.oy);
     ctx.drawImage(src, p.x, p.y, p.dw, p.dh);
   } else {

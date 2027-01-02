@@ -6,6 +6,7 @@ import { useLive, useSession, go } from '../App';
 import { artWidth, drawArt, WORD } from '../lib/logo';
 import { drawOverlay, PRESET_COUNT, PRESET_ICONS } from './overlay';
 import { drawBlock, fitBlock, fitOne, minHeight, wodLines, wrapLine, type Block } from '../lib/wodblock';
+import { canMakeVideo, MAX_SEC, makeVideo, openClip, type Clip, type VideoError } from '../lib/video';
 import { compareText, displayResult, labelDate, moveName, wodName, moveText, musclesOf, sameWod, streak } from '../lib/util';
 
 const W = 1080;
@@ -65,7 +66,7 @@ function stored<T extends string>(key: string, ok: readonly T[], def: T): T {
 }
 function keep(key: string, v: string) { try { localStorage.setItem(key, v); } catch { /* ignore */ } }
 
-interface Look { H: number; sticker: boolean; color: Color; zoom: number; ox: number; oy: number; tone: number; ts: number }
+interface Look { H: number; sticker: boolean; color: Color; zoom: number; ox: number; oy: number; tone: number; ts: number; live?: boolean } // live: 영상 위에 얹을 거라 배경을 비워 둠
 
 /** 사진이 카드를 꽉 채우도록 크기를 잡고, 옮긴 만큼(ox, oy)을 넘치지 않게 제한 */
 function place(src: { width: number; height: number }, H: number, zoom: number, ox: number, oy: number) {
@@ -97,8 +98,10 @@ async function draw(canvas: HTMLCanvasElement, w: Workout, src: HTMLCanvasElemen
   ctx.clearRect(0, 0, W, H);
 
   if (!sticker) {
-    ctx.fillStyle = light ? '#d9d6d1' : '#000'; ctx.fillRect(0, 0, W, H);
-    if (src) {
+    if (!look.live) { ctx.fillStyle = light ? '#d9d6d1' : '#000'; ctx.fillRect(0, 0, W, H); }
+    if (look.live) {
+      if (look.tone > 0) { ctx.fillStyle = shade(look.tone); ctx.fillRect(0, 0, W, H); }
+    } else if (src) {
       const p = place(src, H, look.zoom, look.ox, look.oy);
       ctx.drawImage(src, p.x, p.y, p.dw, p.dh);
       if (look.tone > 0) { ctx.fillStyle = shade(look.tone); ctx.fillRect(0, 0, W, H); }
@@ -496,10 +499,11 @@ function stickerize(work: HTMLCanvasElement, view: HTMLCanvasElement, logo: bool
 }
 
 /** 큰 사진은 줄여서 들고 있고(빠르게), 흑백 버전도 미리 만들어 둠 */
-function prepare(img: HTMLImageElement, bw: boolean): HTMLCanvasElement {
-  const s = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+function prepare(img: HTMLImageElement | HTMLCanvasElement, bw: boolean): HTMLCanvasElement {
+  const iw = img instanceof HTMLImageElement ? img.naturalWidth : img.width, ih = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
+  const s = Math.min(1, 2400 / Math.max(iw, ih));
   const c = document.createElement('canvas');
-  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.width = Math.round(iw * s); c.height = Math.round(ih * s);
   const x = c.getContext('2d')!;
   x.drawImage(img, 0, 0, c.width, c.height);
   if (bw) {
@@ -521,7 +525,7 @@ let downloads = 0;
 const isSamsung = /SamsungBrowser/i.test(navigator.userAgent);
 
 /** 두 번째 저장부터 막힐 때: 권한 허용 방법 */
-function DownloadHelp() {
+function DownloadHelp({ video = false }: { video?: boolean }) {
   const site = location.host;
   return (
     <div style={{ width: '100%', maxWidth: 420, background: '#151515', border: '1px solid #333', borderRadius: 12, padding: '12px 14px', fontSize: 13, lineHeight: 1.55, textAlign: 'left' }}>
@@ -534,15 +538,46 @@ function DownloadHelp() {
         <li>zone5로 돌아와 <b>다시 다운로드</b></li>
       </ol>
       {isSamsung && <div className="muted" style={{ marginTop: 6 }}>삼성 인터넷이면 메뉴 → 설정 → 사이트 및 다운로드에서 {site}의 다운로드를 허용해 주세요.</div>}
-      <div className="muted" style={{ marginTop: 6 }}>설정을 안 바꿔도 위 카드를 <b>길게 눌러 ‘이미지 다운로드’</b>하면 언제나 저장돼요.</div>
+      {!video && <div className="muted" style={{ marginTop: 6 }}>설정을 안 바꿔도 위 카드를 <b>길게 눌러 ‘이미지 다운로드’</b>하면 언제나 저장돼요.</div>}
     </div>
   );
 }
+
+/** 고른 영상을 카드 안에서 반복 재생 (소리는 끔). 고른 구간만 돌려 보여 줌 */
+function ClipView({ clip, start, end, bw, paused, box }: { clip: Clip; start: number; end: number; bw: boolean; paused: boolean; box: React.CSSProperties }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (v.currentTime < start || v.currentTime >= end) v.currentTime = start;
+    if (paused) { v.pause(); return; }
+    const back = () => { v.currentTime = start; void v.play().catch(() => {}); };
+    const tick = () => { if (!v.seeking && (v.currentTime >= end || v.currentTime < start - 0.3)) back(); };
+    v.addEventListener('timeupdate', tick); v.addEventListener('ended', back);
+    void v.play().catch(() => {});
+    return () => { v.removeEventListener('timeupdate', tick); v.removeEventListener('ended', back); };
+  }, [clip, start, end, paused]);
+  return <video ref={ref} src={clip.url} muted playsInline preload="auto" aria-hidden="true" style={{ position: 'absolute', maxWidth: 'none', objectFit: 'fill', filter: bw ? 'grayscale(1)' : undefined, ...box }} />;
+}
+
+const VIDEO_MSG: Record<Exclude<VideoError, 'canceled'>, string> = {
+  unsupported: '이 브라우저에서는 영상을 만들 수 없어요. 크롬을 최신으로 업데이트해 주세요',
+  codec: '이 영상은 형식을 읽을 수 없어요. 다른 영상을 골라 주세요'
+};
+const videoErr = (e: unknown) => VIDEO_MSG[(e as { code?: 'unsupported' | 'codec' })?.code || 'codec'] || VIDEO_MSG.codec;
 
 export function Share({ id }: { id: number }) {
   const { profile, toast } = useSession();
   const ws = useLive(() => db.workouts.where('profileId').equals(profile.id!).toArray(), [profile.id], null as Workout[] | null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [clip, setClip] = useState<Clip | null>(null); // 사진 대신 영상 (2027-01-02 Jay)
+  const [opening, setOpening] = useState(false);
+  const [cut, setCut] = useState({ start: 0, len: 0 });
+  const [sound, setSound] = useState(true);
+  const [making, setMaking] = useState<number | null>(null); // 만드는 중 0~1
+  const [made, setMade] = useState<{ file: File; url: string } | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const vidRef = useRef<HTMLInputElement>(null);
   const [bw, setBw] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -575,10 +610,11 @@ export function Share({ id }: { id: number }) {
   const w = sorted.find((x) => x.id === id) || sorted[0];
   const st = ws ? streak(ws) : 0;
   const lvText = useMemo(() => { if (!FEATURES.levels || !ws || !w) return ''; const l = levels(ws, profile).sports.find((x) => x.id === w.sport); return l ? `${w.sport === 'crossfit' ? 'CROSSFIT' : 'HYROX'} LV.${l.level}` : ''; }, [ws, w, profile]);
-  const src = useMemo(() => (img ? prepare(img, bw) : null), [img, bw]);
+  const src = useMemo(() => { const from = clip ? clip.poster : img; return from ? prepare(from, bw) : null; }, [img, clip, bw]);
   const H = RATIOS.find((r) => r.k === ratio)!.h;
   const sticker = mode === 'sticker';
   const overlay = mode === 'overlay';
+  const live = !!clip && !sticker; // 배경이 영상
   const hasSplits = !!(w && w.sport === 'hyrox' && w.splits?.length);
   const tplList = TPLS;
   const tplNow: Tpl = TPLS.some((t) => t.k === tpl) ? tpl : 'bottom';
@@ -597,9 +633,9 @@ export function Share({ id }: { id: number }) {
     let prepT: ReturnType<typeof setTimeout> | undefined;
     ready.current = null;
     const work = workRef.current || (workRef.current = document.createElement('canvas'));
-    const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone, ts };
+    const look: Look = { H: sticker ? 1350 : H, sticker, color, zoom, ox: pan.x, oy: pan.y, tone, ts, live };
     const drawn = overlay
-      ? drawOverlay(work, w, src, { H, zoom, ox: pan.x, oy: pan.y, tone, ts }, preset)
+      ? drawOverlay(work, w, src, { H, zoom, ox: pan.x, oy: pan.y, tone, ts, live }, preset)
       : draw(work, w, sticker ? null : src, sticker ? { ...o, logo: false, date: false } : o, st, tplNow, look, meta);
     drawn.then(() => {
       if (!alive || !viewRef.current) return;
@@ -609,12 +645,13 @@ export function Share({ id }: { id: number }) {
         view.width = work.width; view.height = work.height;
         view.getContext('2d')!.drawImage(work, 0, 0);
       }
+      if (live) return; // 영상은 Make Video를 눌렀을 때 만듦
       const t = sticker ? 'image/png' : 'image/jpeg', name = `zone5-${w.date}${sticker ? '-sticker.png' : '.jpg'}`;
       prepT = setTimeout(() => view.toBlob((b) => { if (alive && b) ready.current = { file: new File([b], name, { type: t }), key: name }; }, t, 0.92), 250);
     });
     return () => { alive = false; clearTimeout(prepT); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w?.id, w?.result, src, o, st, tplNow, meta, H, sticker, overlay, preset, color, zoom, pan, tone, ts]);
+  }, [w?.id, w?.result, src, o, st, tplNow, meta, H, sticker, overlay, live, preset, color, zoom, pan, tone, ts]);
 
   // 템플릿 고르기용 작은 미리보기 (사진·글자색·비율이 바뀔 때만 다시 그림)
   useEffect(() => {
@@ -641,9 +678,57 @@ export function Share({ id }: { id: number }) {
   const onPhoto = (f: File) => {
     const url = URL.createObjectURL(f);
     const im = new Image();
-    im.onload = () => { setImg(im); resetPhoto(); if (sticker) setMode('overlay'); };
+    im.onload = () => { setImg(im); setClip(null); resetPhoto(); if (sticker) setMode('overlay'); };
     im.src = url;
   };
+
+  const onVideo = async (f: File) => {
+    if (!canMakeVideo()) { toast(VIDEO_MSG.unsupported); return; }
+    setOpening(true);
+    try {
+      const c = await openClip(f);
+      setClip(c); setImg(null); resetPhoto();
+      setCut({ start: 0, len: Math.min(MAX_SEC, c.dur) });
+    } catch (e) { toast(videoErr(e)); } finally { setOpening(false); }
+  };
+  useEffect(() => () => { if (clip) URL.revokeObjectURL(clip.url); }, [clip]);
+  useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
+  useEffect(() => () => abort.current?.abort(), []); // 만드는 중에 화면을 나가면 멈춤
+  const cutEnd = clip ? Math.min(clip.dur, cut.start + cut.len) : 0;
+  const makeClip = async () => {
+    const view = viewRef.current;
+    if (!clip || !view || !w || abort.current) return;
+    const layer = document.createElement('canvas');
+    layer.width = view.width; layer.height = view.height; layer.getContext('2d')!.drawImage(view, 0, 0);
+    const ac = new AbortController(); abort.current = ac;
+    setMaking(0);
+    try {
+      const r = await makeVideo({
+        file: clip.file, layer, bw, sound, start: cut.start, end: cutEnd, name: `zone5-${w.date}.mp4`, signal: ac.signal,
+        place: (s) => place(s, H, zoom, pan.x, pan.y),
+        onProgress: (p) => { if (!ac.signal.aborted) setMaking(p); }
+      });
+      setMade({ file: r.file, url: URL.createObjectURL(r.file) });
+      if (r.mute) toast('이 영상의 소리는 읽을 수 없어서 소리 없이 만들었어요');
+    } catch (e) {
+      if ((e as { code?: VideoError })?.code !== 'canceled') { console.error(e); toast((e as { code?: VideoError })?.code ? videoErr(e) : '영상을 만들지 못했어요. 길이를 줄여 다시 해 주세요'); }
+    } finally { abort.current = null; setMaking(null); }
+  };
+  const shareMade = async () => {
+    if (!made) return;
+    if (!navigator.canShare?.({ files: [made.file] })) { toast('여기서는 바로 공유가 안 돼요. 저장한 뒤 인스타에서 골라 주세요'); return; }
+    try { await navigator.share({ files: [made.file] }); } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') toast('바로 공유가 막혔어요. 저장한 뒤 인스타에서 골라 주세요');
+    }
+  };
+  const saveMade = async () => {
+    if (!made) return;
+    if (isIOS) { await shareMade(); return; } // 아이폰은 공유 시트의 '비디오 저장'
+    const again = downloads > 0;
+    anchorDownload(made.file); setHelp(again);
+    if (!again) toast('영상을 저장했어요');
+  };
+  const closeMade = () => { setMade(null); setHelp(false); };
 
   // 미리보기를 끌면 사진 이동, 두 손가락으로 벌리면 확대
   const clampPan = (x: number, y: number, z = zoom) => { if (!src) return { x: 0, y: 0 }; const p = place(src, H, z, x, y); return { x: p.cx, y: p.cy }; };
@@ -748,12 +833,16 @@ export function Share({ id }: { id: number }) {
         </div>
       )}
 
-      <div style={{ width: '100%', maxWidth: sticker ? 320 : ratio === '9:16' ? 300 : 340, alignSelf: 'center', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line2)', background: sticker ? checker : '#111', padding: sticker ? 16 : 0, boxSizing: 'border-box' }}>
+      <div style={{ width: '100%', maxWidth: sticker ? 320 : ratio === '9:16' ? 300 : 340, alignSelf: 'center', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--line2)', background: sticker ? checker : '#111', padding: sticker ? 16 : 0, boxSizing: 'border-box', position: 'relative' }}>
+        {live && clip && src && (() => {
+          const p = place(src, H, zoom, pan.x, pan.y), pc = (n: number, of: number) => `${(n / of) * 100}%`;
+          return <ClipView clip={clip} start={cut.start} end={cutEnd} bw={bw} paused={making !== null || !!made} box={{ left: pc(p.x, W), top: pc(p.y, H), width: pc(p.dw, W), height: pc(p.dh, H) }} />;
+        })()}
         <canvas
           ref={viewRef}
           aria-label="공유 카드 미리보기"
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-          style={{ width: '100%', height: 'auto', display: 'block', touchAction: src && !sticker ? 'none' : 'auto', cursor: src && !sticker ? 'grab' : 'default' }}
+          style={{ position: 'relative', width: '100%', height: 'auto', display: 'block', touchAction: src && !sticker ? 'none' : 'auto', cursor: src && !sticker ? 'grab' : 'default' }}
         />
       </div>
 
@@ -791,18 +880,33 @@ export function Share({ id }: { id: number }) {
         <span className="small muted">배경 없는 스티커예요. 인스타 스토리에서 내 사진을 고른 뒤 ① 복사했으면 글자 칸을 길게 눌러 붙여넣기, ② 저장했으면 스티커 → 사진에서 골라요.</span>
       ) : (
         <>
-          <div className="grid3">
+          <div className="grid2">
             <button type="button" className="btn" onClick={() => camRef.current?.click()}>Camera</button>
             <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{img ? 'Change Photo' : 'Gallery'}</button>
-            <button type="button" className="btn" disabled={!img} onClick={() => { setImg(null); resetPhoto(); }}>Remove</button>
+            <button type="button" className="btn" disabled={opening} onClick={() => vidRef.current?.click()}>{opening ? 'Loading…' : clip ? 'Change Video' : 'Video'}</button>
+            <button type="button" className="btn" disabled={!img && !clip} onClick={() => { setImg(null); setClip(null); resetPhoto(); }}>Remove</button>
           </div>
-          {img && (
+          {clip && (
+            <section className="col" style={{ gap: 10 }}>
+              <div className="between"><span className="small muted">영상 구간 (최대 {MAX_SEC}초)</span><span className="small num">{hms(cut.start)} – {hms(cutEnd)}</span></div>
+              {clip.dur > 2 && <>
+                <label className="label">시작
+                  <input type="range" min={0} max={Math.max(0, clip.dur - 1)} step={0.1} value={cut.start} onChange={(e) => setCut({ ...cut, start: +e.target.value })} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY }} />
+                </label>
+                <label className="label">길이 {Math.round(cutEnd - cut.start)}초
+                  <input type="range" min={1} max={Math.min(MAX_SEC, clip.dur)} step={0.1} value={cut.len} onChange={(e) => setCut({ ...cut, len: +e.target.value })} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY }} />
+                </label>
+              </>}
+              <div className="chips"><button type="button" className="chip" aria-pressed={sound} onClick={() => setSound(!sound)}>영상 소리 넣기</button></div>
+            </section>
+          )}
+          {(img || clip) && (
             <section className="col" style={{ gap: 10 }}>
               <span className="small muted">미리보기를 끌어서 위치를, 두 손가락으로 크기를 맞춰요.</span>
               <label className="label">크기
                 <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => { const z = +e.target.value; setZoom(z); setPan((p) => clampPan(p.x, p.y, z)); }} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY }} />
               </label>
-              <label className="label">{!overlay && color === 'black' ? '사진 밝게' : '사진 어둡게'}
+              <label className="label">{!overlay && color === 'black' ? `${clip ? '영상' : '사진'} 밝게` : `${clip ? '영상' : '사진'} 어둡게`}
                 <input type="range" min={0} max={0.7} step={0.01} value={tone} onChange={(e) => setTone(+e.target.value)} style={{ minHeight: 28, padding: 0, accentColor: BURGUNDY }} />
               </label>
               <div className="chips">
@@ -815,6 +919,8 @@ export function Share({ id }: { id: number }) {
       )}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ''; }} />
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onPhoto(f); e.target.value = ''; }} />
+
+      <input ref={vidRef} type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void onVideo(f); e.target.value = ''; }} />
 
       <label className="label">글씨 크기 {Math.round(ts * 100)}%
         <div className="row" style={{ gap: 8 }}>
@@ -844,11 +950,37 @@ export function Share({ id }: { id: number }) {
             <button type="button" className="btn" onClick={share}>Other Apps</button>
           </div>
         </>
+      ) : clip ? (
+        <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={() => void makeClip()}>Make Video</button>
       ) : (
         <>
           <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={share}>Share to Instagram</button>
           <button type="button" className="btn btn-ghost" onClick={() => download()}>Save Image</button>
         </>
+      )}
+      {(making !== null || made) && (
+        <div role="dialog" aria-modal="true" aria-label="공유 영상" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.94)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: help ? 'flex-start' : 'center', gap: 16, padding: '24px 16px', overflowY: 'auto' }}>
+          {made ? (
+            <>
+              <video src={made.url} controls playsInline autoPlay muted loop style={{ maxWidth: '100%', maxHeight: help ? '34vh' : '62vh', flexShrink: 0, borderRadius: 10 }} />
+              {help && <DownloadHelp video />}
+              <div className="col" style={{ width: '100%', maxWidth: 420, gap: 8, flexShrink: 0 }}>
+                <button type="button" className="btn btn-primary" style={{ minHeight: 56, fontSize: 16 }} onClick={() => void shareMade()}>Share to Instagram</button>
+                <div className="grid2">
+                  <button type="button" className="btn" onClick={() => void saveMade()}>Save Video</button>
+                  <button type="button" className="btn" onClick={closeMade}>Close</button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="num" role="status" style={{ fontSize: 64, fontWeight: 200 }}>{Math.round((making || 0) * 100)}%</span>
+              <div style={{ width: '100%', maxWidth: 280, height: 3, background: 'var(--line2)', borderRadius: 3, overflow: 'hidden' }}><div style={{ width: `${(making || 0) * 100}%`, height: '100%', background: 'var(--accent)' }} /></div>
+              <p className="small muted" style={{ textAlign: 'center', margin: 0, lineHeight: 1.5 }}>영상에 기록을 얹고 있어요.<br />끝날 때까지 이 화면을 켜 두세요.</p>
+              <button type="button" className="btn btn-ghost" onClick={() => abort.current?.abort()}>Cancel</button>
+            </>
+          )}
+        </div>
       )}
       {saveUrl && (
         <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.94)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: help ? 'flex-start' : 'center', gap: 14, padding: '24px 16px', overflowY: 'auto' }}>
